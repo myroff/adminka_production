@@ -289,13 +289,11 @@ class neueKunde
 				$fehlerInput[] = 'plz';
 			}
 		}
-		/*
 		else
 		{
-			$fehler .= "PLZ fehlt.<br>";
-			$fehlerInput[] = 'plz';
+			$checkKunde[':plz'] = null;
 		}
-		*/
+
 		//Muttersprache
 		if(!empty($_POST['muttersprache']))
 		{
@@ -374,7 +372,7 @@ class neueKunde
 
 //Zahlungsadaten
 		//Bezahlen mit Bar oder Lastschrift
-		if(!empty($_POST['zahlenMit']) || $_POST['zahlenMit'] === '0')
+		if (isset($_POST['zahlenMit']) && Fltr::isInt($_POST['zahlenMit']))
 		{
 			$dataBezahlung[':payment_id'] = (int)$_POST['zahlenMit'];
 		}
@@ -528,77 +526,32 @@ class neueKunde
 				exit(json_encode($output));
 			}
 
-			$tbl = "";
-			$vl = "";
-			$zd_tbl = "";
-			$zd_vl = "";
+			$dataPost[':erstelltVom'] = \Tools\User::getCurrentUserId();
+			$dataBezahlung[':kndId'] = null;
+			$clientFields = array_keys($dataPost);
+			$paymentFields = array_keys($dataBezahlung);
+			$clientSql = "INSERT INTO kunden (" . str_replace(':', '', implode(',', $clientFields))
+				. ", erstelltAm) VALUES (" . implode(',', $clientFields) . ", NOW())";
+			$paymentSql = "INSERT INTO payment_data (" . str_replace(':', '', implode(',', $paymentFields))
+				. ") VALUES (" . implode(',', $paymentFields) . ")";
 
-			foreach ($dataPost as $key=>$val)
-			{
-				$tbl .= substr($key, 1).",";
-				$vl .= $key.",";
-			}
-			$tbl .= "erstelltAm,";
-			$vl .= "NOW(),";
-
-			//get Current Admin Id
-			require_once BASIS_DIR.'/Tools/User.php';
-			$curAdminId = \Tools\User::getCurrentUserId();
-			$tbl .= "erstelltVom";
-			$vl .= "'".$curAdminId."'";
-//Zahlungsdaten vorbereiten
-
-			foreach ($dataBezahlung as $k=>$v)
-			{
-				$zd_tbl .= substr($k, 1).",";
-				$zd_vl .= $k.",";
-			}
-			$zd_tbl .= "kndId";
-			$zd_vl .= ":kndId";
-			//$zd_tbl = substr($zd_tbl, 0, -1);
-			//$zd_vl = substr($zd_vl, 0, -1);
-
-			//check if client exists
-			$isInserted = $this->isClientInserted($checkKunde);
-			if($isInserted)
-			{
-				$output = array('info' => "[DB] Der Kunde ist schon eingetragen. Prüfe die Vor-, Nachnahmen, und Adresse.");
-				header("Content-type: application/json");
-				exit(json_encode($output));
-			}
-
-			$q = "INSERT INTO kunden (".$tbl.") VALUES(".$vl.")";
-			$zdq = "INSERT INTO payment_data (".$zd_tbl.") VALUES(".$zd_vl.")";
-			$info = "q=".$q."<br>zdq=".$zdq;
-			$info .= "<br>dataPost=";
-			$info .= print_r($dataPost,true);
-			$info .= "<br>dataBezahlung=";
-
-			try
-			{
-				$dbh->beginTransaction();
-				$sth = $dbh->prepare($q);
-				$res = $sth->execute($dataPost);
-
-
-				if($res>0)
-				{
-				    $dataBezahlung[':kndId'] = $dbh->lastInsertId();
-				    $sth = $dbh->prepare($zdq);
-				    $res = $sth->execute($dataBezahlung);
-				    $dbh->commit();
-				    $output = array('info' => "[DB] Neuer Kunde wurde erfolgreich hinzugefügt.");
+			try {
+				if ($this->isClientInserted($checkKunde)) {
+					$output = ['info' => 'Der Kunde ist schon eingetragen. Bitte Namen und Adresse prüfen.'];
+				} else {
+					$dbh->beginTransaction();
+					$dbh->prepare($clientSql)->execute($dataPost);
+					$dataBezahlung[':kndId'] = $dbh->lastInsertId();
+					$dbh->prepare($paymentSql)->execute($dataBezahlung);
+					$dbh->commit();
+					$output = ['info' => 'Neuer Kunde wurde erfolgreich hinzugefügt.'];
 				}
-				else
-				{
-				    $output = array('info' => "[DB] Neuer Kunde konnte nicht hinzugefügt werden. Evtl., der Kunde ist schon eingetragen.");
-				    $dbh->rollBack();
+			} catch (\Throwable $ex) {
+				if ($dbh->inTransaction()) {
+					$dbh->rollBack();
 				}
-
-			}
-			catch (Exception $ex) {
-			    $output = array('info' => $ex, 'data' => $dataPost);
-			    $dbh->rollBack();
+				error_log('Kunde speichern: ' . $ex->getCode());
+				$output = ['fehler' => 'Der Kunde konnte nicht gespeichert werden.', 'fehlerInput' => []];
 			}
 		}
 		else
@@ -619,7 +572,7 @@ class neueKunde
 				." AND vorname LIKE :vorname AND name LIKE :name"
 				." AND geburtsdatum = :geburtsdatum"
 				." AND strasse LIKE :strasse AND strNr LIKE :strNr"
-				." AND stadt LIKE :stadt AND plz LIKE :plz";
+				." AND stadt LIKE :stadt AND plz <=> :plz";
 
 		$q = "SELECT EXISTS ($qKunde) as kundeExists";
 

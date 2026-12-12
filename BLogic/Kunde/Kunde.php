@@ -6,15 +6,6 @@ use \Kurse\Seasons as Seasons;
 
 class Kunde
 {
-    private $isCashImg = array(
-        0 => "lastschrift.001.png",
-        1 => "euro_cash.jpg",
-        2 => "bamf.002.jpeg",
-        3 => "euro_cash.jpg",
-        4 => "euro_cash.jpg",
-        5 => "ueberweisung.logo.png",
-        );
-
     private function filterPostData()
     {
         $sArr = array();
@@ -37,29 +28,21 @@ class Kunde
 
         $vars['data']       = $this->searchDates($sArr);
 
+        $vars['printQuery'] = http_build_query($_GET);
         $vars['pageName']   = "Kundenliste";
         $vars['sArr']       = $sArr;
         $vars['s_lehrId']   = TmplTls::getLehrerSelector("s_lehrId", "s_lehrId", $sArr[':lehrId'], "Lehrer", 1);
         $vars['wochentag']  = TmplTls::getWeekdaySelector("wochentag", "wochentag", $sArr[':wochentag'], "Tag", 1);
         $vars['zeit']       = TmplTls::getTimeSelector("zeit", "zeit", $sArr[':zeit'], "Zeit");
         $vars['s_season']   = TmplTls::getSeasonsSelector("s_season", "s_season", $sArr[':season'], "Season", 1, ['-1' => 'Alle']);
-        #$vars['isCashImg'] = $this->isCashImg;
-        /*
-        $options = []; #array('cache' => TWIG_CACHE_DIR);
-        $loader = new \Twig\Loader\FilesystemLoader(TWIG_TEMPLATE_DIR);
-        $twig = new \Twig\Environment($loader, $options);
-        $twigTmpl = $twig->load('/Kunde/KundenListe.twig');
-        echo $twigTmpl->render($vars);
-        */
         $viewer = new \Viewer\Viewer();
         $viewer->display('/Kunde/KundenListe.twig', $vars);
     }
     public function printList()
     {
-        $sArr = array();
         $sArr = $this->filterPostData();
 
-        $selectArr = "";
+        $selectArr = [];
         $selectArr[] = isset($_POST['print_kndnr']) ? "k.kundenNummer as 'Knd.-Nr.'" : '';
         $selectArr[] = isset($_POST['print_anrede']) ? "k.anrede as 'Anrede'" : '';
         $selectArr[] = isset($_POST['print_vorname']) ? "k.vorname as 'Vorname'" : '';
@@ -70,6 +53,11 @@ class Kunde
         $selectArr[] = isset($_POST['print_handy']) ? "k.handy as 'Handy'" : '';
         $selectArr[] = isset($_POST['print_email']) ? "k.email as 'Email'" : '';
 
+        $selectArr = array_filter($selectArr);
+        if (!$selectArr) {
+            echo 'Bitte wählen Sie mindestens eine Spalte zum Drucken aus.';
+            return;
+        }
         $arrayToPrint = $this->searchDates($sArr, $selectArr);
 
 //add title over table
@@ -137,11 +125,10 @@ class Kunde
             unset($searchArr[':abgemeldet']);
         } else {
             // das selektiert nur die Kunden mit akutellen Kursen.
-            $where .= " NOW() BETWEEN kndKurse.von AND kndKurse.bis AND";
+            $where .= " CURDATE() BETWEEN kndKurse.von AND kndKurse.bis AND";
         }
 
-        $khkWhere = "";
-        $seasonId = 0;
+        $seasonId = null;
 
         if (isset($searchArr[':season'])) {
             //don't use Season ID if 'Alle' is selected
@@ -150,7 +137,6 @@ class Kunde
             }
             else {
                 $where   .= " kndKurse.season_id=:season AND";
-                $khkWhere = "WHERE season_id = :season";
                 $seasonId = (int)$searchArr[':season'];
             }
 
@@ -160,13 +146,12 @@ class Kunde
 
         $select = "";
         if($selectArr){
-            $selectArr = array_filter($selectArr);
             $select = implode(",", $selectArr);
         }
         else{
             $select =
 "k.*, pd.payment_id, pm.logo_file, TIMESTAMPDIFF(YEAR,k.geburtsdatum,CURDATE()) as 'alter',
-IF(NOW() BETWEEN MIN(kndKurse.von) AND MAX(kndKurse.bis), '1', '0' ) as is_active_client";
+MAX(IF(CURDATE() BETWEEN kndKurse.von AND kndKurse.bis, 1, 0)) as is_active_client";
         }
 
         $q =
@@ -185,32 +170,17 @@ LEFT JOIN stundenplan as st ON (kndKurse.season_id=st.season_id AND kndKurse.kur
         //$q .= empty($where) ? '' : " HAVING " . $where;
         $q .= " ORDER BY LENGTH(k.kundenNummer) DESC, k.kundenNummer DESC";
 
-        $rs = array();
-
-        try
-        {
-            $dbh->exec("SET SESSION group_concat_max_len = 10000;");
-            $sth = $dbh->prepare($q);
-            $sth->execute($searchArr);
-            $rs = $sth->fetchAll(PDO::FETCH_ASSOC);
-
-            $kursData = [];
-
-            if (!empty($rs)) {
-
-                $coursesModel = new Models\ClientsCourses();
-
-                foreach ($rs as $key => $val) {
-
-                    $rs[$key]['courses'] = $coursesModel->getCourseData($val['kndId'], $seasonId);
-                }
-            }
-
-        } catch (Exception $ex) {
-            //print $ex;
-            return FALSE;
+        $sth = $dbh->prepare($q);
+        $sth->execute($searchArr);
+        $clients = $sth->fetchAll(PDO::FETCH_ASSOC);
+        if ($selectArr || !$clients) {
+            return $clients;
         }
 
-        return $rs;
+        $courses = (new Models\ClientsCourses())->getCoursesByClient(array_column($clients, 'kndId'), $seasonId);
+        foreach ($clients as $index => $client) {
+            $clients[$index]['courses'] = $courses[$client['kndId']] ?? [];
+        }
+        return $clients;
     }
 }

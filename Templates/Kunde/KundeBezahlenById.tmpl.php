@@ -388,11 +388,9 @@ use Tools\TmplTools as TmplTls;
                         <p><button class="editItemButton editRnKomm" rnId="<?=$r['rnId']?>" ></button>Kommentar:<br>
                             <?=$r['rnKomm']?>
                         </p>
-                        <?php
-                            if( !empty($r['rnPdfUrl']) ){
-                                echo "<p><a href='".BASIS_RECHNUNG_URL.$r['rnPdfUrl']."' target='_blank' >PDF</a></p>";
-                            }
-                        ?>
+                        <form method="post" target="_blank" action="<?=BASIS_URL?>/admin/rechnungPdf">
+                            <button type="submit" name="rnId" value="<?=(int)$r['rnId']?>">PDF</button>
+                        </form>
                     </div>
                 <?php
                 }
@@ -445,6 +443,9 @@ use Tools\TmplTools as TmplTls;
                 <button id='Quit_Abbrechen' class="bzButton" >Abbrechen</button>
             </div>
         </div>
+    <form id="invoicePdfForm" method="post" target="invoicePdf" action="<?=BASIS_URL?>/admin/rechnungPdf">
+        <input type="hidden" name="rnId">
+    </form>
     <!-- Rechnungskommentar bearbeiten -->
         <div id="editRnKomm_Table">
             <div id="editRnKomm_Titel"><b>Kommentar</b></div>
@@ -560,8 +561,9 @@ use Tools\TmplTools as TmplTls;
                 quittung.html(response);
                 $('#QuitPanel').slideDown(500);
             },
-            error:function(errorThrown){
-                meldung.html(errorThrown);
+            error:function(){
+                $('#QuitPanel').hide();
+                meldung.text('Bitte prüfen Sie die Kursauswahl.');
             }
         });
 
@@ -569,27 +571,33 @@ use Tools\TmplTools as TmplTls;
 
 //Rechnungsdaten speichern
     $('#Quit_Speichern').click(function(){
-        postData = bzForm.serializeArray();
-        meldung.text("Quit_Speichern is clicked.");
+        var button = $(this).prop('disabled', true);
+        var pdfWindow = window.open('', 'invoicePdf');
         $.ajax({
-            url:'<?=BASIS_URL?>/admin/ajaxSaveRechnung',
-            type:'POST',
-            data:postData,
-            dataType:'JSON',
-            success:function(response){
-                if(response.status == 'ok')
-                {
-                    window.open('<?=BASIS_RECHNUNG_URL?>'+response.pdfUrl, '_blank');
-                    alert(response.info+'\n'+response.pdfUrl);
-                    window.location.reload(true);
+            url: '<?=BASIS_URL?>/admin/ajaxSaveRechnung',
+            type: 'POST',
+            data: bzForm.serializeArray(),
+            dataType: 'json',
+            success: function(response) {
+                if (response.status !== 'ok') {
+                    if (pdfWindow) pdfWindow.close();
+                    button.prop('disabled', false);
+                    alert(response.info);
+                    return;
                 }
-                else
-                {
-                    alert(response.status+'\n'+response.info);
+                if (pdfWindow && !pdfWindow.closed) {
+                    var form = document.getElementById('invoicePdfForm');
+                    form.elements.rnId.value = response.rnId;
+                    form.submit();
+                } else {
+                    alert('Rechnung gespeichert. Sie können das PDF unter Rechnungen öffnen.');
                 }
+                window.location.reload();
             },
-            error:function(errorThrown){
-                meldung.html(errorThrown);
+            error: function() {
+                if (pdfWindow) pdfWindow.close();
+                alert('Speicherstatus unbekannt. Bitte prüfen Sie zuerst die Rechnungen.');
+                window.location.reload();
             }
         });
     });
@@ -599,7 +607,8 @@ use Tools\TmplTools as TmplTls;
     });
 
 //get Quittung
-    $('.rechnung').click(function(){
+    $('.rechnung').click(function(event){
+        if ($(event.target).closest('button, form').length) return;
         rnNr = $(this).attr('rnNr');
 
         $.ajax({

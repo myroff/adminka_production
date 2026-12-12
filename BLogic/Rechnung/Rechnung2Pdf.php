@@ -1,141 +1,110 @@
 <?php
 namespace Rechnung;
-use PDO as PDO;
 
-use MVC\DBFactory as DBFactory;
-require_once BASIS_DIR.'/BLogic/mpdf/mpdf.php';
-use mPDF as mPdf;
-require_once BASIS_DIR.'/Tools/Filter.php';
-use Tools\Filter as Fltr;
+use MVC\DBFactory;
+use PDO;
+use Tools\Filter;
 
-class Rechnung2Pdf {
-	private static $rechnungDir = BASIS_DIR."/Public/Rechnungen";
-	private static $rechnungUrl = BASIS_URL."/Public/Rechnungen";
-	//user folder: name.vorname.kndNummer
-	public static function saveRechnungToPdf($rnNr){
-		$dbh = DBFactory::getDBH();
-		if(!$dbh)
-		{
-			return FALSE;
-		}
-//from Rechung->ajaxShowRechnung()
-		$qrn = "SELECT r.*, k.kundenNummer, k.anrede, k.vorname, k.name, k.strasse, k.strNr, k.plz, k.stadt"
-			." FROM rechnungen as r LEFT JOIN kunden as k USING(kndId)"
-			." WHERE r.rnId=:rnId";
-		$qrd = "SELECT season.season_name, r.*, k.* FROM rechnungsdaten as r LEFT JOIN kurse as k USING(kurId) LEFT JOIN seasons as season USING(season_id) WHERE rnId=:rnId";
-		$qm = "SELECT anrede, vorname, name FROM mitarbeiter WHERE mtId=:mtId";
+class Rechnung2Pdf
+{
+    public function download()
+    {
+        $rnId = filter_var($_POST['rnId'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if (!$rnId) {
+            http_response_code(400);
+            echo 'Ungültige Rechnungsnummer.';
+            return;
+        }
 
-		$rn =array();
-		$rd =array();
-		$mt = array();
+        ob_start();
+        try {
+            $relativePath = self::saveRechnungToPdf($rnId);
+        } catch (\Throwable $error) {
+            error_log('Quittung ' . $rnId . ': ' . $error->getMessage());
+            $relativePath = false;
+        } finally {
+            ob_end_clean();
+        }
 
-		try
-		{
-			$sth = $dbh->prepare($qrn);
-			$sth->execute(array(':rnId' => $rnNr));
-			$rn = $sth->fetch(PDO::FETCH_ASSOC,1);
+        if (!$relativePath) {
+            http_response_code(500);
+            echo 'PDF konnte nicht erstellt werden. Bitte versuchen Sie es unter Rechnungen erneut.';
+            return;
+        }
 
-			$sth = $dbh->prepare($qrd);
-			$sth->execute(array(':rnId' => $rnNr));
-			$rd = $sth->fetchAll(PDO::FETCH_ASSOC);
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: inline; filename="Quittung-' . $rnId . '.pdf"');
+        readfile(BASIS_RECHNUNG_DIR . $relativePath);
+    }
 
-			$sth = $dbh->prepare($qm);
-			$sth->execute(array(':mtId' => $rn['mtId']));
-			$mt = $sth->fetch(PDO::FETCH_ASSOC, 1);
+    public static function saveRechnungToPdf($rnNr)
+    {
+        $dbh = DBFactory::getDBH();
+        $statement = $dbh->prepare("SELECT r.*, k.kundenNummer, k.anrede, k.vorname, k.name,
+            k.strasse, k.strNr, k.plz, k.stadt
+            FROM rechnungen AS r LEFT JOIN kunden AS k USING(kndId) WHERE r.rnId = ?");
+        $statement->execute([$rnNr]);
+        $rn = $statement->fetch(PDO::FETCH_ASSOC);
+        if (!$rn) {
+            return false;
+        }
+        if ($rn['rnPdfUrl']) {
+            $saved = realpath(BASIS_RECHNUNG_DIR . $rn['rnPdfUrl']);
+            if ($saved && strpos($saved, realpath(BASIS_RECHNUNG_DIR) . '/') === 0
+                && is_file($saved) && strtolower(pathinfo($saved, PATHINFO_EXTENSION)) === 'pdf') {
+                return $rn['rnPdfUrl'];
+            }
+        }
 
-		} catch (Exception $ex){
-			return false;
-		}
-//create folder for Rechnung
-		$pdfPath = self::$rechnungDir."/".$rn['name'].".".$rn['vorname'].".".$rn['kundenNummer']."/";
-		$relativePath = "/".$rn['name'].".".$rn['vorname'].".".$rn['kundenNummer']."/";
+        $statement = $dbh->prepare("SELECT s.season_name, r.rndBetrag, k.kurName
+            FROM rechnungsdaten AS r LEFT JOIN kurse AS k USING(kurId)
+            LEFT JOIN seasons AS s USING(season_id) WHERE rnId = ? ORDER BY r.rndId");
+        $statement->execute([$rnNr]);
+        $rd = $statement->fetchAll(PDO::FETCH_ASSOC);
+        $statement = $dbh->prepare("SELECT anrede, name FROM mitarbeiter WHERE mtId = ?");
+        $statement->execute([$rn['mtId']]);
+        $mt = $statement->fetch(PDO::FETCH_ASSOC) ?: ['anrede' => '', 'name' => ''];
 
-		if(!file_exists($pdfPath)){
-			if( !mkdir($pdfPath, 0777, true) )
-				//echo "Ordner konnte nicht erstellt werden.".$pdfPath;
-				return false;
-		}
+        $customer = str_replace(['/', '\\'], '-', $rn['name'] . '.' . $rn['vorname'] . '.' . $rn['kundenNummer']);
+        $directory = BASIS_RECHNUNG_DIR . $customer;
+        if (!is_dir($directory) && !mkdir($directory, 0775, true) && !is_dir($directory)) {
+            return false;
+        }
+        $file = $customer . '[' . $rn['rnId'] . '][' . Filter::sqlDateToMonatYear($rn['rnMonat'])
+            . '][' . date('d.m.Y[H_i_s]', strtotime($rn['rnErstelltAm'])) . '].pdf';
+        $relativePath = '/' . $customer . '/' . $file;
 
-//fileName: name.vorname.kundenNummer.[rechnungNummer][rechnungsMonat][erstellungsDatum]
-		$fileName = $rn['name'].".".$rn['vorname'].".".$rn['kundenNummer']
-				."[".$rn['rnId']."][".Fltr::sqlDateToMonatYear($rn['rnMonat'])."][".date("d.m.Y[H_i_s]", strtotime($rn['rnErstelltAm']) )."].pdf";
-		$PathFile = $pdfPath.$fileName;
-		$relativePath .= $fileName;
+        ob_start();
+        try {
+            include BASIS_DIR . '/Templates/Formulare/Rechnung2Pdf.01.tmpl.php';
+            $html = ob_get_contents();
+        } finally {
+            ob_end_clean();
+        }
+        require_once BASIS_DIR . '/BLogic/mpdf/mpdf.php';
+        $pdf = new \mPDF('utf-8', 'A4', '', '', 0, 0, 0, 0, 0, 0);
+        $pdf->SetDisplayMode('fullpage');
+        $pdf->WriteHTML($html);
+        $contents = $pdf->Output('', 'S');
+        if (strncmp($contents, '%PDF-', 5) !== 0) {
+            return false;
+        }
 
-		ob_start();
-		include_once BASIS_DIR .'/Templates/Formulare/Rechnung2Pdf.01.tmpl.php';
-		$html = ob_get_contents();
-		ob_end_clean();
-
-/*
-string Output ([ string $filename , string $dest ])
-I: send the file inline to the browser. The plug-in is used if available. The name given by filename is used when one selects the "Save as" option on the link generating the PDF.
-D: send to the browser and force a file download with the name given by filename.
-F: save to a local file with the name given by filename (may include a path).
-S: return the document as a string. filename is ignored.
-Note: You can use the 'S' option to e-mail a PDF file
-*/
-		$mpdf = new mPDF('utf-8', 'A4','','' , 0 , 0 , 0 , 0 , 0 , 0);
-		//$mpdf->debug = true;
-		$mpdf->SetDisplayMode('fullpage');
-		$mpdf->list_indent_first_level = 0;
-		$mpdf->WriteHTML($html);
-		$mpdf->Output($PathFile, 'F');
-
-		if(file_exists($PathFile)){
-			try{
-				$sth = $dbh->prepare("UPDATE rechnungen SET rnPdfUrl=:rnPdfUrl WHERE rnId=:rnId");
-				$sth->execute(array(':rnPdfUrl'=>$relativePath,':rnId' => $rnNr));
-			} catch (Exception $ex) {
-
-			}
-			//echo $pdfUrl.$fileName;
-			return $relativePath;
-		}
-		else{
-			echo $PathFile;
-			return false;
-		}
-
-		//echo $html;
-	}
-
-	public function testPdfAjax(){
-	?>
-<script src="<?=BASIS_URL?>/Public/js/jquery-2.1.1.min.js"></script>
-
-		<button id='testPdf' >Test mPDF</button>
-
-		<script>
-		$("#testPdf").click(function(){
-			alert("online");
-			/*
-			$.ajax({
-					url:'<?=BASIS_URL?>/admin/ajaxSaveRechnung2Pdf',
-					type:'POST',
-					data:postData,
-					dataType:'JSON',
-					success:function(response){
-						if(typeof response.fehler === 'undefined')
-						{
-							var url = result['url'];
-							window.location = url;
-						}
-						else
-						{
-							alert(response.fehler);
-						}
-					},
-					error:function(errorThrown){
-						meldung.html(errorThrown);
-					}
-				});
-			var url = result['url'];
-			window.location = url;
-			 */
-		});
-		</script>
-	<?php
-		return;
-	}
+        $temporary = tempnam($directory, 'pdf-');
+        if ($temporary === false) {
+            return false;
+        }
+        try {
+            if (file_put_contents($temporary, $contents) !== strlen($contents)
+                || !rename($temporary, $directory . '/' . $file)) {
+                return false;
+            }
+        } finally {
+            if (is_file($temporary)) {
+                unlink($temporary);
+            }
+        }
+        $dbh->prepare("UPDATE rechnungen SET rnPdfUrl = ? WHERE rnId = ?")->execute([$relativePath, $rnNr]);
+        return $relativePath;
+    }
 }

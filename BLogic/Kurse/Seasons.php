@@ -126,7 +126,7 @@ class Seasons
 
 	public function setActiveSeason()
 	{
-		$seasonId	= filter_input(INPUT_POST, 'season_id', FILTER_SANITIZE_NUMBER_INT);
+		$seasonId	= filter_input(INPUT_POST, 'season_id', FILTER_VALIDATE_INT);
 		$response	= array();
 
 		if(!$seasonId)
@@ -137,20 +137,23 @@ class Seasons
 		else
 		{
 			$dbh     = \MVC\DBFactory::getDBH();
-			$qReset  = "UPDATE seasons SET is_active = '0'";
-			$qUpdate = "UPDATE seasons SET is_active = '1'  WHERE season_id = :season_id";
-
-			try
-			{
-				$dbh->query($qReset);
-
-				$sth = $dbh->prepare($qUpdate);
-				$sth->execute([':season_id' => $seasonId]);
-				$response['status']  = "ok";
-			}
-			catch (Exception $ex) {
-				print $ex;
-				return "Fehler bei SQL-Queries.";
+			try {
+				$dbh->beginTransaction();
+				$ids = $dbh->query("SELECT season_id FROM seasons ORDER BY season_id FOR UPDATE")
+					->fetchAll(PDO::FETCH_COLUMN);
+				if (!in_array($seasonId, $ids)) {
+					$dbh->rollBack();
+					$response = ['status' => 'error', 'message' => 'Schuljahr nicht gefunden.'];
+				} else {
+					$dbh->prepare("UPDATE seasons SET is_active = (season_id = ?)")->execute([$seasonId]);
+					$dbh->commit();
+					$response = ['status' => 'ok'];
+				}
+			} catch (\PDOException $ex) {
+				if ($dbh->inTransaction()) {
+					$dbh->rollBack();
+				}
+				$response = ['status' => 'error', 'message' => 'Schuljahr konnte nicht aktiviert werden.'];
 			}
 		}
 
@@ -160,31 +163,12 @@ class Seasons
 
 	public static function getActiveSeasonData(): array
 	{
-		$q   = "SELECT * FROM seasons WHERE is_active = '1'";
 		$dbh = \MVC\DBFactory::getDBH();
-		try
-		{
-			$dbh->query($q);
-
-			$sth = $dbh->prepare($q);
-			$sth->execute();
-			$rs = $sth->fetch(PDO::FETCH_ASSOC);
-
-			return $rs;
-		}
-		catch (Exception $ex) {
-			print $ex;
-			return "Fehler bei SQL-Queries.";
-		}
+		return $dbh->query("SELECT * FROM seasons WHERE is_active = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC) ?: [];
 	}
 
-	/**
-	 * @return int|null
-	 */
-	public static function getActiveSeasonId():int
+	public static function getActiveSeasonId(): ?int
 	{
-		$seasonData = self::getActiveSeasonData();
-
-		return $seasonData['season_id'] ?? NULL;
+		return self::getActiveSeasonData()['season_id'] ?? null;
 	}
 }

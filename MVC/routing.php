@@ -3,9 +3,7 @@
 function getRoutingList()
 {
     $routingList = array(
-        '/admin/users' => 'Users:UserList:getUserList',
-        //'/admin/ajax' => 'AJAX:AjaxManager:manager',
-        '/admin/' => 'Admin:AdminMain:mainPage',
+        '/admin' => 'Admin:AdminMain:mainPage',
 //KundenListe
         '/admin/kundenListe'                    => 'Kunde:Kunde:showList',
         '/admin/kundenListePrint'               => 'Kunde:Kunde:printList',
@@ -18,25 +16,24 @@ function getRoutingList()
         '/admin/ajaxGetBezahlungsformular'      => 'Kunde:Bezahlen:ajaxGetFormular',
         '/admin/geburtstagsListe'               => 'Kunde:ClientsBirthday:showList',
 //Rechnung
+        '/admin/rechnungPdf'                   => 'Rechnung:Rechnung2Pdf:download',
         '/admin/ajaxConfirmRechnung'            => 'Kunde:Bezahlen:ajaxConfirmRechnung',
         '/admin/ajaxShowRechnung'               => 'Rechnung:Rechnung:ajaxShowRechnung',
         '/admin/ajaxEditRechnungsKommentar'     => 'Rechnung:Rechnung:ajaxEditKomm',
         '/admin/ajaxDeleteRechnung'             => 'Rechnung:Rechnung:ajaxDeleteRechnung',
         '/admin/ajaxSaveRechnung'               => 'Kunde:Bezahlen:ajaxSaveRechnung',
-        '/admin/testRechnung2Pdf'               => 'Rechnung:Rechnung2Pdf:saveRechnungToPdf',
 //Kunde
         '/admin/ajaxSaveNewKunde'               => 'Kunde:neueKunde:saveNewKunde',
         '/admin/ajaxDeleteKunde'                => 'Kunde:KundeLoeschen:ajaxDeleteKunde',
         '/admin/ajaxBankDatesUpdate'            => 'Kunde:BankDatenUpdate:ajaxUpdate',
-        '/admin/ajaxKursBezahlen'               => 'Kunde:KursBezahlen:bezahlen',
         '/admin/ajaxKursVomKundeEntfernen'      => 'Kunde:KursEntfernen:ajaxEntfernen',
         '/admin/ajaxGetEmpfohlenGadget'         => 'Kunde:Empfohlen:getGadget',
         '/admin/ajaxGetEmpfohlenGadgetUpdate'   => 'Kunde:Empfohlen:updateTable',
         '/admin/ajaxGetClientsCoursesUpdate'    => 'Kunde:ClientsCourses:updateTable',
 
-        '/login/'                           => 'Login:LoginController:loginForm',
-        '/logout/'                          => 'Login:LoginController:logout',
-        '/admin/logout/'                    => 'Login:LoginController:logout',
+        '/login'                           => 'Login:LoginController:loginForm',
+        '/logout'                          => 'Login:LoginController:logout',
+        '/admin/logout'                    => 'Login:LoginController:logout',
         '/admin/mitarbeiter'                => 'Mitarbeiter:Mitarbeiter:showList',
         '/admin/neuerMitarbeiter'           => 'Mitarbeiter:NeuerMitarbeiter:showForm',
         '/admin/ajaxSaveNewMitarbeiter'     => 'Mitarbeiter:NeuerMitarbeiter:saveNewMitarbeiter',
@@ -109,8 +106,6 @@ function getRoutingList()
         '/admin/users/renameGroup' => 'User:Groups:renameGroups',
         '/admin/users/createGroup' => 'User:Groups:createGroups',
         '/admin/users/deleteGroup' => 'User:Groups:deleteGroups',
-        //'/second/$name' => 'Content:ShowContent:hello',
-        //'/summe/$a/$b' => 'Content:ShowContent:summe',
 //Warteliste
         '/admin/warteliste'			=> 'Warteliste:Warteliste:showList',
 //Payments
@@ -118,4 +113,33 @@ function getRoutingList()
         '/admin/paymentsApi/$action'=> 'Payment:PaymentApi:handleApiRequest',
     );
     return $routingList;
+}
+
+function matchRoute(string $path): ?array
+{
+    $routes = getRoutingList();
+    if (isset($routes[$path]) && strpos($path, '$') === false) {
+        return [$routes[$path], []];
+    }
+
+    $parts = explode('/', $path);
+    foreach ($routes as $pattern => $target) {
+        if (strpos($pattern, '$') === false) {
+            continue;
+        }
+        $segments = explode('/', $pattern);
+        if (count($segments) !== count($parts)) {
+            continue;
+        }
+        $arguments = [];
+        foreach ($segments as $index => $segment) {
+            if (isset($segment[0]) && $segment[0] === '$' && $parts[$index] !== '') {
+                $arguments[] = $parts[$index];
+            } elseif ($segment !== $parts[$index]) {
+                continue 2;
+            }
+        }
+        return [$target, $arguments];
+    }
+    return null;
 }

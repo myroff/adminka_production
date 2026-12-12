@@ -61,6 +61,10 @@
 	{{ data|length }} Kunden
   </div>
 
+  <form method="post" target="_blank" id="printClients"
+        action="{{ constant('BASIS_URL') }}/admin/kundenListePrint?{{ printQuery }}">
+    <button class="waves-effect waves-light btn-small dont-print" type="submit">Auswahl drucken</button>
+  </form>
   <div id="resultsDiv">
 	<table class="kundenResTbl highlight">
 	  <thead>
@@ -75,34 +79,34 @@
 			Kurse
 		</th>
 		<th>
-			Knd.-Nr. <input type="checkbox" class="print_select" name="print_kndnr" />
+			<label><input type="checkbox" form="printClients" name="print_kndnr"><span>Knd.-Nr.</span></label>
 		</th>
 		<th>
-			Anrede <input type="checkbox" class="print_select" name="print_anrede" />
+			<label><input type="checkbox" form="printClients" name="print_anrede"><span>Anrede</span></label>
 		</th>
 		<th>
-			Vorname <input type="checkbox" class="print_select" name="print_vorname" />
+			<label><input type="checkbox" form="printClients" name="print_vorname"><span>Vorname</span></label>
 		</th>
 		<th>
-			Name <input type="checkbox" class="print_select" name="print_name" />
+			<label><input type="checkbox" form="printClients" name="print_name"><span>Name</span></label>
 		</th>
 		<th>
-			Alter <input type="checkbox" class="print_select" name="print_alter" />
+			<label><input type="checkbox" form="printClients" name="print_alter"><span>Alter</span></label>
 		</th>
 		<th>
-			Geburtsdatum <input type="checkbox" class="print_select" name="print_geburtsdatum" />
+			<label><input type="checkbox" form="printClients" name="print_geburtsdatum"><span>Geburtsdatum</span></label>
 		</th>
 		<th>
 			Adresse
 		</th>
 		<th>
-			Telefon <input type="checkbox" class="print_select" name="print_telefon" />
+			<label><input type="checkbox" form="printClients" name="print_telefon"><span>Telefon</span></label>
 		</th>
 		<th>
-			Handy <input type="checkbox" class="print_select" name="print_handy" />
+			<label><input type="checkbox" form="printClients" name="print_handy"><span>Handy</span></label>
 		</th>
 		<th>
-			Email <input type="checkbox" class="print_select" name="print_email" />
+			<label><input type="checkbox" form="printClients" name="print_email"><span>Email</span></label>
 		</th>
 	  </tr>
 	  </thead>
@@ -176,7 +180,7 @@
 		</tr>
 	  {% else %}
 	  <tr>
-		<td colspan="11">Nach Ihrer Anfrage wurden keine Daten gefunden.</td>
+		<td colspan="13">Nach Ihrer Anfrage wurden keine Daten gefunden.</td>
 	  </tr>
 	  {% endfor %}
 	  </tbody>

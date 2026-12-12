@@ -5,7 +5,7 @@ class Authentication
 {
     public function isValid($link)
     {
-        include_once 'security.php';
+        require_once __DIR__ . '/security.php';
         $securityArray = getSecurityArray();
 
         if (empty($securityArray)) {
@@ -23,7 +23,7 @@ class Authentication
         {
             $currentTmpUser = $this->getTmpUserFrom_uTmpId($_COOKIE['uTmpId']);
 
-            if((int)$currentTmpUser['mtId']!==(int)$_COOKIE['uTmpId'] || $currentTmpUser['tmpPswd']!==$_COOKIE['uTmpK'])
+            if(!$currentTmpUser || (int)$currentTmpUser['mtId']!==(int)$_COOKIE['uTmpId'] || $currentTmpUser['tmpPswd']!==$_COOKIE['uTmpK'])
             {
                 return FALSE;
             }
@@ -132,56 +132,18 @@ class Authentication
                 ." WHERE t.mtId=:mtId";
             $sth = $dbh->prepare($q);
             $sth->execute(array(':mtId'=>$cookiesTmpId));
-            $res = $sth->fetch(\PDO::FETCH_ASSOC);
-
-            if(count($res)>0)
-            {
-                return $res;
-            }
-            else
-            {
-                return FALSE;
-            }
-        } catch (Exception $ex)
-        {
+            return $sth->fetch(\PDO::FETCH_ASSOC);
+        } catch (\PDOException $ex) {
+            error_log($ex->getMessage());
             return false;
         }
     }
 
-    private function getTmpUsersGroup($uId = FALSE)
+    private function getTmpUsersGroup($uId): array
     {
-        if($uId === FALSE)
-        {
-            return FALSE;
-        }
-
         $dbh = DBFactory::getDBH();
-        if(!$dbh){
-            return false;
-        }
-
-        try
-        {
-            $q = "SELECT g.grpName"
-                ." FROM mtbingrp AS m LEFT JOIN groups AS g USING(grpId)"
-                ." WHERE m.mtId=:mtId";
-
-            $sth = $dbh->prepare($q);
-            $sth->execute(array(':mtId'=>$uId));
-            $res = $sth->fetchAll(\PDO::FETCH_COLUMN);//FETCH_ASSOC
-
-            if(count($res)>0)
-            {
-                return $res;
-            }else
-            {
-                return FALSE;
-            }
-        } catch (Exception $ex)
-        {
-            print $e;
-            return false;
-        }
+        $sth = $dbh->prepare("SELECT g.grpName FROM mtbingrp AS m JOIN groups AS g USING(grpId) WHERE m.mtId = ?");
+        $sth->execute([$uId]);
+        return $sth->fetchAll(\PDO::FETCH_COLUMN);
     }
-
 }

@@ -1,56 +1,61 @@
 <?php
-/**
- * Get full information to clients courses.
- */
 namespace Kunde\Models;
-use PDO as PDO;
+
+use MVC\DBFactory;
+use PDO;
 
 class ClientsCourses
 {
-    /**
-     * get courses Data to clients id and season id.
-     * without $seasonId u get the empty array
-     * @param int $clientsId
-     * @param int $seasonId
-     * @return array
-     */
     public function getCourseData($clientsId, $seasonId)
     {
-        $results = array();
+        if (!(int)$seasonId) {
+            return [];
+        }
+        $courses = $this->getCoursesByClient([$clientsId], (int)$seasonId);
+        return $courses[$clientsId] ?? [];
+    }
 
-        if(!(int)$seasonId) {
-
-            return $results;
+    public function getCoursesByClient(array $clientIds, ?int $seasonId): array
+    {
+        if (!$clientIds) {
+            return [];
         }
 
-        $q = <<<SQL
-SELECT khk.*, k.*,
-CONCAT('[', GROUP_CONCAT(JSON_OBJECT('kurId', stn.kurId, 'season_id', stn.season_id, 'anfang', stn.anfang, 'ende', stn.ende, 'raum', stn.raum)), ']') as stundenplan
-FROM kundehatkurse as khk
-JOIN kurse as k USING (kurId)
-LEFT JOIN stundenplan as stn USING(season_id, kurId)
-WHERE khk.kndId = :clientsId AND season_id = :seasonId
-GROUP BY khk.eintrId
-SQL;
+        $placeholders = implode(',', array_fill(0, count($clientIds), '?'));
+        $sql = "SELECT khk.*, k.*, st.stnPlId, st.wochentag, st.anfang, st.ende, st.raum
+                FROM kundehatkurse AS khk
+                JOIN kurse AS k USING (kurId)
+                LEFT JOIN stundenplan AS st USING (season_id, kurId)
+                WHERE khk.kndId IN ($placeholders)";
+        if ($seasonId !== null) {
+            $sql .= ' AND khk.season_id = ?';
+            $clientIds[] = $seasonId;
+        }
+        $sql .= ' ORDER BY khk.kndId, khk.eintrId, st.wochentag, st.anfang, st.stnPlId';
 
-        try
-        {
-            $dbh = \MVC\DBFactory::getDBH();
-            $sth = $dbh->prepare($q);
-            $sth->execute([':clientsId' => $clientsId, ':seasonId' => $seasonId]);
-            $results = $sth->fetchAll(PDO::FETCH_ASSOC);
-
-            foreach ($results as $key => $val) {
-                if (!empty($val)) {
-                    $results[$key]['stundenplan'] = json_decode($val['stundenplan'], 1);
-                }
+        $statement = DBFactory::getDBH()->prepare($sql);
+        $statement->execute($clientIds);
+        $courses = [];
+        while ($row = $statement->fetch(PDO::FETCH_ASSOC)) {
+            $client = $row['kndId'];
+            $entry = $row['eintrId'];
+            if (!isset($courses[$client][$entry])) {
+                $course = $row;
+                unset($course['stnPlId'], $course['wochentag'], $course['anfang'], $course['ende'], $course['raum']);
+                $course['stundenplan'] = [];
+                $courses[$client][$entry] = $course;
             }
-
-        } catch (Exception $ex) {
-            //print $ex;
-            return FALSE;
+            if ($row['stnPlId'] !== null) {
+                $courses[$client][$entry]['stundenplan'][] = [
+                    'kurId' => $row['kurId'],
+                    'season_id' => $row['season_id'],
+                    'wochentag' => $row['wochentag'],
+                    'anfang' => $row['anfang'],
+                    'ende' => $row['ende'],
+                    'raum' => $row['raum'],
+                ];
+            }
         }
-
-        return $results;
+        return array_map('array_values', $courses);
     }
 }

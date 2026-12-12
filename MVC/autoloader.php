@@ -1,11 +1,4 @@
 <?php
 
-spl_autoload_register( function ($classPath) {
-
-    $relativePath = str_replace('\\', DIRECTORY_SEPARATOR, $classPath) . '.php';
-
-    if(is_file(BLOGIC_DIR .  $relativePath)) {
-
-        require BLOGIC_DIR . $relativePath;
-    }
-});
+$loader = require __DIR__ . '/../Vendor/autoload.php';
+$loader->addPsr4('', BLOGIC_DIR);

@@ -14,7 +14,7 @@ class ClientsCourses
 	public static function getCourseModule($clientId, $editMode=false)
 	{
 		$activeSeason		= Seasons::getActiveSeasonData();
-		$lessonsData		= self::getCoursesData($clientId, $activeSeason['season_id']);
+		$lessonsData		= self::getCoursesData($clientId, $activeSeason['season_id'] ?? null);
 		$curSeason			= empty($lessonsData[0]['season_id']) ? '' : $lessonsData[0]['season_id'];
 		$vars['lessons']	= $lessonsData;
 		$vars['client_id']	= $clientId;

@@ -6,8 +6,6 @@ require_once BASIS_DIR.'/Tools/Filter.php';
 use Tools\Filter as Fltr;
 require_once BASIS_DIR.'/Tools/User.php';
 use Tools\User as User;
-require_once BASIS_DIR.'/BLogic/Rechnung/Rechnung2Pdf.php';
-use Rechnung\Rechnung2Pdf as Rechnung2Pdf;
 require_once BASIS_DIR.'/BLogic/Kurse/Seasons.php';
 use Kurse\Seasons as Seasons;
 
@@ -23,7 +21,7 @@ class Bezahlen
         }
         if(empty($_POST['s_season']))
         {
-            $curSeason = Seasons::getActiveSeasonData()['season_id'];
+            $curSeason = Seasons::getActiveSeasonId();
         }
         else
         {
@@ -174,7 +172,7 @@ class Bezahlen
     {
         $fehler = "";
         $output = array();
-        $kndId; $rnMonat; $rnKomm;
+        $rnKomm = '';
         $kurId = array();
 
         if(!isset($_POST['kndId']) OR empty($_POST['kndId']))
@@ -197,9 +195,9 @@ class Bezahlen
         else
         {
             $rnMonat = Fltr::deleteSpace($_POST['rnMonat']);
-            if(preg_match("/\d\d\.\d\d\d\d/", $_POST['rnMonat']))
+            if(preg_match("/^\d\d\.\d\d\d\d$/D", $rnMonat))
             {
-                $rnMonat = "10.".$_POST['rnMonat'];
+                $rnMonat = "10.".$rnMonat;
                 if(Fltr::isDate($rnMonat))
                 {
                     $rnMonat = Fltr::strToSqlDate($rnMonat);
@@ -215,12 +213,12 @@ class Bezahlen
             }
         }
 
-        if(isset($_POST['rnKomm']) OR !empty($_POST['rnKomm']))
+        if (isset($_POST['rnKomm']))
         {
             $rnKomm = Fltr::filterStr($_POST['rnKomm']);
         }
     //Summe der Beträgen wird zugeordnet
-        if(empty($_POST['eintrId']))
+        if(empty($_POST['eintrId']) || !is_array($_POST['eintrId']))
         {
             $fehler .= "Kurs-IDs fehlen.\n";
         }
@@ -229,7 +227,7 @@ class Bezahlen
             foreach($_POST['eintrId'] as $k=>$v)
             {
                 $tk = Fltr::deleteSpace($k);
-                $tv = Fltr::deleteSpace($v);
+                $tv = str_replace(',', '.', Fltr::deleteSpace($v));
                 if(Fltr::isInt($tk) AND Fltr::isPrice($tv))
                 {
                     $kurId[$tk] = $tv;
@@ -258,30 +256,31 @@ class Bezahlen
 
         $res = array();
         $tln = array();
-        $kurIds = "";
-        $summe = 0;
-        foreach($kurId as $k=>$v)
-        {
-            $v = str_replace(',', '.', $v);
-            $kurIds .= "$k,";
-            $summe += (double)$v;
-        }
-        $kurIds = substr($kurIds, 0, -1);
+        $summe = array_sum($kurId);
+        $kurIds = implode(',', array_fill(0, count($kurId), '?'));
 
-        $q = "SELECT khk.eintrId, k.*, season.season_name FROM kurse as k JOIN kundehatkurse as khk USING(kurId) LEFT JOIN seasons as season USING(season_id) WHERE khk.eintrId IN($kurIds)";
+        $q = "SELECT khk.eintrId, k.*, season.season_name FROM kurse as k JOIN kundehatkurse as khk USING(kurId) LEFT JOIN seasons as season USING(season_id) WHERE khk.kndId = ? AND khk.eintrId IN($kurIds)";
 
-        $q2 = "SELECT * FROM kunden WHERE kndId=$kndId";
+        $q2 = "SELECT * FROM kunden WHERE kndId = ?";
 
         try
         {
-            $sth = $dbh->query($q);
+            $sth = $dbh->prepare($q);
+            $sth->execute(array_merge([$kndId], array_keys($kurId)));
             $res = $sth->fetchAll(PDO::FETCH_ASSOC);
-
-            $sth = $dbh->query($q2);
+            if (count($res) !== count($kurId)) {
+                http_response_code(422);
+                echo 'Bitte prüfen Sie die Kursauswahl.';
+                return;
+            }
+            $sth = $dbh->prepare($q2);
+            $sth->execute([$kndId]);
             $tln = $sth->fetch(PDO::FETCH_ASSOC, 1);
 
-        } catch (Exception $ex){
-            print($ex);
+        } catch (\PDOException $ex) {
+            http_response_code(500);
+            error_log('Rechnung prüfen: ' . $ex->getCode());
+            return;
         }
 
         $curMtb = User::getCurrentUserInfo();
@@ -294,8 +293,8 @@ class Bezahlen
     {
         $fehler = "";
         $output = array();
-        $kndId; $rnMonat; $rnKomm;
-        $kurId = array();
+        $rnKomm = '';
+        $eintrId = [];
 
         if(!isset($_POST['kndId']) OR empty($_POST['kndId']))
         {
@@ -317,9 +316,9 @@ class Bezahlen
         else
         {
             $rnMonat = Fltr::deleteSpace($_POST['rnMonat']);
-            if(preg_match("/\d\d\.\d\d\d\d/", $_POST['rnMonat']))
+            if(preg_match("/^\d\d\.\d\d\d\d$/D", $rnMonat))
             {
-                $rnMonat = "10.".$_POST['rnMonat'];
+                $rnMonat = "10.".$rnMonat;
                 if(Fltr::isDate($rnMonat))
                 {
                     $rnMonat = Fltr::strToSqlDate($rnMonat);
@@ -335,12 +334,12 @@ class Bezahlen
             }
         }
 
-        if(isset($_POST['rnKomm']) OR !empty($_POST['rnKomm']))
+        if (isset($_POST['rnKomm']))
         {
             $rnKomm = Fltr::filterStr($_POST['rnKomm']);
         }
 
-        if(empty($_POST['eintrId']))
+        if(empty($_POST['eintrId']) || !is_array($_POST['eintrId']))
         {
             $fehler .= "Kurs-IDs fehlen.\n";
         }
@@ -376,97 +375,39 @@ class Bezahlen
             exit(json_encode($output));
         }
 
+        header("Content-Type: application/json");
         $dbh = \MVC\DBFactory::getDBH();
-        if(!$dbh)
-        {
-            echo "no Connection to DB";
-            return FALSE;
-        }
-
-        $res = array();
-        $tln = array();
-        $kurIds = "";
-        $summe = 0;
-
-        foreach($kurId as $k=>$v)
-        {
-            $kurIds .= "$k,";
-            $summe += (int)$v;
-        }
-        $kurIds = substr($kurIds, 0, -1);
-
-        $eintrIdStr = implode(',', array_keys($eintrId));
-        $qGetKurse  = "SELECT eintrId, kurId, season_id FROM kundehatkurse WHERE eintrId IN ($eintrIdStr) ";
-
-        $q = "INSERT INTO rechnungen (kndId, rnMonat, `rnKomm`, `mtId`, `rnErstelltAm`)"
-                . " VALUES ('$kndId', '$rnMonat', '$rnKomm', '$mtId',NOW())";
-
-        $q2 = "INSERT INTO rechnungsdaten (rnId, kurId, season_id, rndBetrag) VALUES (:rnId, :kurId, :season_id, :rnBetrag)";
-        $rnId;
-        try
-        {
+        $placeholders = implode(',', array_fill(0, count($eintrId), '?'));
+        try {
             $dbh->beginTransaction();
-
-            //get kurse
-            $sthKurse = $dbh->prepare($qGetKurse);
-            $sthKurse->execute();
-            $kurse = $sthKurse->fetchAll(PDO::FETCH_ASSOC);
-            $kurId = array();
-
-            foreach($kurse as $k)
-            {
-                $_t = array();
-                $_t['kurId'] = $k['kurId'];
-                $_t['season_id'] = $k['season_id'];
-                $_t['betrag'] = $eintrId[$k['eintrId']];
-
-                $kurId[] = $_t;
+            $statement = $dbh->prepare("SELECT eintrId, kurId, season_id FROM kundehatkurse
+                WHERE kndId = ? AND eintrId IN ($placeholders) FOR UPDATE");
+            $statement->execute(array_merge([$kndId], array_keys($eintrId)));
+            $courses = $statement->fetchAll(PDO::FETCH_ASSOC);
+            if (count($courses) !== count($eintrId)) {
+                $dbh->rollBack();
+                exit(json_encode(['status' => 'Fehler.', 'info' => 'Bitte prüfen Sie die Kursauswahl.']));
             }
 
-            $res = $dbh->exec($q);
-
-            if($res>0)
-            {
-
-                $rnId = $dbh->lastInsertId();
-                $sth = $dbh->prepare($q2);
-                $sth->bindValue(':rnId', $rnId);
-
-                foreach($kurId as $kur)
-                {
-                    $sth->bindValue(':kurId', $kur['kurId']);
-                    $sth->bindValue(':season_id', $kur['season_id']);
-                    $sth->bindValue(':rnBetrag', $kur['betrag']);
-                    $sth->execute();
-                }
-
-                $dbh->commit();
-
-                $output['status'] = "ok";
-                $output['info'] = "[DB] Neue Rechnung wurde erfolgreich gespeichert.";
-//send pdfUrl
-//hide notice and wornings
-                ob_start();
-                $pdfUrl = Rechnung2Pdf::saveRechnungToPdf($rnId);//$rnId
-                $output['pdfUrl'] = $pdfUrl;
-                ob_end_clean();
+            $invoice = $dbh->prepare("INSERT INTO rechnungen (kndId, rnMonat, rnKomm, mtId, rnErstelltAm)
+                VALUES (?, ?, ?, ?, NOW())");
+            $invoice->execute([$kndId, $rnMonat, $rnKomm, $mtId]);
+            $rnId = $dbh->lastInsertId();
+            $item = $dbh->prepare("INSERT INTO rechnungsdaten (rnId, kurId, season_id, rndBetrag)
+                VALUES (?, ?, ?, ?)");
+            foreach ($courses as $course) {
+                $item->execute([$rnId, $course['kurId'], $course['season_id'], $eintrId[$course['eintrId']]]);
             }
-            else
-            {
-                $output['status'] = "Fehler.";
-                $output['info'] = "[DB] Neue Rechnung konnte nicht gespeichert werden. Rechnungsdaten werden nicht in DB hingefügt.";
+            $dbh->commit();
+        } catch (\Throwable $ex) {
+            if ($dbh->inTransaction()) {
                 $dbh->rollBack();
             }
-
-        } catch (Exception $ex) {
-
-            $output['status'] = "Fehler.";
-            $output['info'] = $ex;
-            header("Content-type: application/json");
-            exit(json_encode($output));
+            error_log('Rechnung speichern: ' . $ex->getCode());
+            exit(json_encode(['status' => 'Fehler.', 'info' => 'Rechnung konnte nicht gespeichert werden.']));
         }
 
-        header("Content-type: application/json");
-        exit(json_encode($output));
+        // PDF creation is a separate request. Retrying it must never insert another invoice.
+        echo json_encode(['status' => 'ok', 'rnId' => $rnId, 'info' => 'Rechnung wurde gespeichert.']);
     }
 }

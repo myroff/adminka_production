@@ -80,6 +80,7 @@
                     <th>
                         Betrag
                     </th>
+                </tr>
                     <?php
                     $summe = (float) 0;
                     foreach($rd as $r)
@@ -106,7 +107,6 @@
                         <td><b>Gesamtbetrag</b></td>
                         <td><b><?= number_format($summe, 2, ',', ' ' ) ?> €</b></td>
                     </tr>
-                </tr>
             </table>
             <br>
             <br><br>

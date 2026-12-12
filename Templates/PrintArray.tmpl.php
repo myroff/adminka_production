@@ -19,17 +19,20 @@
 		<div id="header">
 			<?php
 			if(array_key_exists('print_titel', $arrayToPrint)){
-				echo $arrayToPrint['print_titel'];
+				echo htmlspecialchars($arrayToPrint['print_titel'], ENT_QUOTES, 'UTF-8');
 				unset($arrayToPrint['print_titel']);
 			}
 			?>
 		</div>
+		<?php if (!$arrayToPrint): ?>
+			<p>Keine Kunden gefunden.</p>
+		<?php else: ?>
 		<table>
 		<?php
 		echo "<tr>";
 	//print header with arrays keys
 		echo "<th>#</th>";
-		foreach ($arrayToPrint[0] as $k=>$a){
+		foreach (($arrayToPrint[0] ?? []) as $k=>$a){
 			echo "<th>$k</th>";
 		}
 		echo "</tr>";
@@ -37,11 +40,12 @@
 			echo "<tr>";
 			echo "<td>".($k+1)."</td>";
 			foreach($a as $b){
-				echo "<td>".$b."</td>";
+				echo "<td>".htmlspecialchars((string)$b, ENT_QUOTES, 'UTF-8')."</td>";
 			}
 			echo "</tr>";
 		}
 		?>
 		</table>
+		<?php endif; ?>
 	</body>
 </html>

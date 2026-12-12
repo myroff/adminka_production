@@ -144,7 +144,7 @@ class Menu
 
 	public static function adminMenu(){
 		$login = User::getUserLogin();
-		$gruppen = User::getUserGroup();
+		$gruppen = User::getUserGroup() ?: [];
 
 		self::adminMenuDynam(self::$menuArr, $login, $gruppen);
 	}

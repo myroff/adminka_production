@@ -4,7 +4,7 @@ use PDO as PDO;
 
 class LoginController
 {
-    public function loginForm($rLink="")
+    public function loginForm($rLink='/admin')
     {
         if(!empty($_POST['login']) AND !empty($_POST['pswd']))
         {
@@ -55,7 +55,7 @@ class LoginController
             $res = $sth->fetch(PDO::FETCH_ASSOC);
 
 //if the login is founded
-            if(count($res)>0) {
+            if ($res !== false) {
 
                 $hashPswd = hash('sha512', $res['salt'].$pswd);
 
@@ -82,7 +82,6 @@ class LoginController
             }
             else
             {
-                echo 'kein res<br>';
                 return FALSE;
             }
         } catch (Exception $ex)
@@ -115,7 +114,7 @@ class LoginController
 
     public function logout($link=BASIS_URL)
     {
-        if ($_COOKIE['uTmpK']) {
+        if (isset($_COOKIE['uTmpK'])) {
             setcookie('uTmpK', '', time()-3600, BASIS_URL?: '/');
             setcookie('uTmpId', '', time()-3600, BASIS_URL?: '/');
         }
