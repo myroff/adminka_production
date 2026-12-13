@@ -1,0 +1,61 @@
+{% from 'Components/icons.twig' import icon %}
+{% set assets = constant('PUBLIC_URL') %}
+<!doctype html>
+<html lang="de" data-bs-theme="light">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SWIFF · Anmelden</title>
+    <script src="{{ assets }}/js/theme.js"></script>
+    <link rel="stylesheet" href="{{ assets }}/bootstrap-5.3.9/bootstrap.min.css">
+    <link rel="stylesheet" href="{{ assets }}/css/swiff.css">
+    <link rel="stylesheet" href="{{ assets }}/css/login.css">
+    <script src="{{ assets }}/js/login.js" defer></script>
+</head>
+<body class="login-page">
+    <main class="login-shell">
+        <div class="login-art">
+            {% include 'Components/LoginLandscape.svg' %}
+            <div class="login-brand">{{ icon('waves', 34) }} SWIFF</div>
+        </div>
+        <div class="login-panel">
+            <label class="theme-switch" title="Dunkles Design">
+                {{ icon('sun', 18) }}
+                <input type="checkbox" role="switch" id="theme-switch" aria-label="Dunkles Design">
+                {{ icon('moon', 18) }}
+            </label>
+            <form id="login_form" name="login" method="post" aria-labelledby="welcome">
+                <h1 id="welcome">Willkommen zurück</h1>
+                <p class="login-intro">Melden Sie sich bei der SWIFF-Verwaltung an.</p>
+                {% if error %}
+                    <div class="alert alert-danger" role="alert" id="login-error">
+                        {{ icon('warning', 19) }} <span>{{ error }}</span>
+                    </div>
+                {% endif %}
+                <label class="form-label" for="login">Benutzername</label>
+                <div class="login-input">
+                    {{ icon('person', 20) }}
+                    <input class="form-control" type="text" name="login" id="login" value="{{ username }}"
+                           autocomplete="username" autocapitalize="none" spellcheck="false" required
+                           {% if error %}aria-describedby="login-error"{% endif %}>
+                </div>
+                <label class="form-label" for="pswd">Passwort</label>
+                <div class="login-input">
+                    {{ icon('lock', 19) }}
+                    <input class="form-control" type="password" id="pswd" name="pswd" autocomplete="current-password"
+                           aria-describedby="caps-lock{{ error ? ' login-error' }}" required>
+                    <button id="show-password" type="button" aria-label="Passwort anzeigen" title="Passwort anzeigen"
+                            aria-controls="pswd" hidden>
+                        {{ icon('eye', 20) }}{{ icon('eyeOff', 20) }}
+                    </button>
+                </div>
+                <div id="caps-lock" role="status" hidden>Die Feststelltaste ist aktiviert.</div>
+                <button type="submit" class="btn btn-primary w-100 login">
+                    Anmelden {{ icon('arrowRight', 20) }}
+                </button>
+            </form>
+            <footer>SWIFF e.V. <span aria-hidden="true">·</span> Vereinsverwaltung</footer>
+        </div>
+    </main>
+</body>
+</html>

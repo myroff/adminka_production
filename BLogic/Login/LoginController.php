@@ -6,38 +6,33 @@ class LoginController
 {
     public function loginForm($rLink='/admin')
     {
-        if(!empty($_POST['login']) AND !empty($_POST['pswd']))
-        {
-            $delete = array('<','>');
-            $login = str_replace($delete, '', $_POST['login']);
-            $pswd = str_replace($delete, '', $_POST['pswd']);
-            //echo $rLink;
-            $isLogingIn = $this->logUserIn($login, $pswd);
+        $login = $_POST['login'] ?? '';
+        $password = $_POST['pswd'] ?? '';
+        $login = is_string($login) ? $login : '';
+        $error = '';
 
-            if($isLogingIn)
-            {
-                header('Location: '.BASIS_URL.$rLink);
-                exit();
-            }
-            else
-            {
-                $this->showLoginForm("Benutzername oder Password stimmen nicht.", $rLink);
-                return FALSE;
+        if (isset($_POST['login']) || isset($_POST['pswd'])) {
+            if (empty($login) || !is_string($password) || empty($password)) {
+                $error = 'Bitte geben Sie Ihren Benutzernamen und Ihr Passwort ein.';
+            } else {
+                $delete = ['<', '>'];
+                if ($this->logUserIn(str_replace($delete, '', $login), str_replace($delete, '', $password))) {
+                    header('Location: '.BASIS_URL.$rLink);
+                    exit();
+                }
+                $error = 'Benutzername oder Passwort ist nicht korrekt.';
             }
         }
-        else
-        {
-            $this->showLoginForm("", $rLink);
-        }
 
-        return;
+        header('Cache-Control: no-store');
+        (new \Viewer\Viewer())->display('Login.twig', [
+            'username' => $login,
+            'error' => $error,
+        ]);
     }
 
     private function logUserIn($login, $pswd)
     {
-        //echo 'login = '.$login.'<br>';
-        //echo 'pswd = '.$pswd.'<br>';
-
         $dbh = \MVC\DBFactory::getDBH();
         if (!$dbh) {
             echo "ho dbh<br>";
@@ -89,27 +84,6 @@ class LoginController
             print $ex;
             return false;
         }
-    }
-
-    private function showLoginForm($text, $returnLink)
-    {
-        $content = "";
-        if (!empty($text)) {
-            $content .= '<div>'.$text."</div>";
-        }
-        $content .= "
-        <form id='login_form' name='login' method='post'>
-            <label>Benutzername</label><br>
-            <input name='login' type='text'/><br>
-            <br>
-            <label>Passwort</label><br>
-            <input name='pswd' type='password'/><br>
-            <br>
-            <input type='submit' value='Anmelden' class='login'>
-        </form>";
-
-        include_once BASIS_DIR.'/Templates/Login.tmpl.php';
-        return;
     }
 
     public function logout($link=BASIS_URL)
