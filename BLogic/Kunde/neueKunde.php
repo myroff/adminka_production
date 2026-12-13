@@ -17,39 +17,26 @@ class neueKunde
 {
     public function showForm()
     {
-		/*
-		$bezahlMethoden = array("bar" => "Bar",
-			"lastschrift" => "Lastschrift",
-			"bamf" => "BAMF", "zuzahler" => "Zuzahler",
-			"selbstzahler" => "Selbstzahler", "ueberweisung" => "Überweisung"
-			);
-		*/
-		$bezahlMethoden = PaymentApi::getSelectorData();
+        $classic = KundenAnsicht::isClassic('neueKunde');
+        $db = \MVC\DBFactory::getDBH();
+        $vars = [
+            'pageName' => 'Neuen Kunden hinzufügen',
+            'anreden' => ['Frau' => 'Frau', 'Herr' => 'Herr'],
+            'paymentMethods' => PaymentApi::getSelectorData(),
+            'maxKundenNummer' => $db->query(
+                'SELECT kundenNummer FROM kunden ORDER BY CONVERT(kundenNummer, UNSIGNED) DESC LIMIT 1'
+            )->fetchColumn(),
+        ];
 
-		$anreden = ["Frau" => "Frau", "Herr" => "Herr"];
-
-		$vars		= [];
-		$vars['zahlenMitSelector'] = TmplTls::printMaterializeSelector($bezahlMethoden, "zahlenMit", "zahlenMit", "", "Bezahlen mit", 1);
-		$vars['anredeSelector'] = TmplTls::printMaterializeSelector($anreden, "anrede", "anrede", "", "Anrede", 1);
-/*
-		$options	= []; #array('cache' => TWIG_CACHE_DIR);
-		$loader		= new \Twig_Loader_Filesystem(TWIG_TEMPLATE_DIR);
-		$twig		= new \Twig_Environment($loader, $options);
-		$twigTmpl	= $twig->load('/Kunde/KundeNeu.twig');
-		echo $twigTmpl->render($vars);
-*/
-
-		// get max kundennummer
-		$dbh = \MVC\DBFactory::getDBH();
-		$qMaxKndId = "SELECT * FROM kunden ORDER BY CONVERT (kundenNummer, UNSIGNED) DESC LIMIT 1";
-		$sthMaxKndId = $dbh->query($qMaxKndId);
-		$resMaxKndId = $sthMaxKndId->fetch(PDO::FETCH_ASSOC);
-
-		$vars['maxKundenNummer'] = $resMaxKndId['kundenNummer'];
-
-		$viewer = new \Viewer\Viewer();
-		$viewer->display('/Kunde/KundeNeu.twig', $vars);
-		return;
+        if ($classic) {
+            $vars['zahlenMitSelector'] = TmplTls::printMaterializeSelector(
+                $vars['paymentMethods'], 'zahlenMit', 'zahlenMit', '', 'Bezahlen mit', 1
+            );
+            $vars['anredeSelector'] = TmplTls::printMaterializeSelector(
+                $vars['anreden'], 'anrede', 'anrede', '', 'Anrede', 1
+            );
+        }
+        (new \Viewer\Viewer())->display($classic ? 'Kunde/KundeNeuClassic.twig' : 'Kunde/KundeNeu.twig', $vars);
     }
 
     public function saveNewKunde()
@@ -306,7 +293,7 @@ class neueKunde
 			else
 			{
 				$fehler .= "Muttersprache ist falsch eingegeben. Erlaubt sind nur die Buchstaben<br>";
-				$fehlerInput[] = 'mutterspache';
+				$fehlerInput[] = 'muttersprache';
 			}
 		}
 
@@ -544,7 +531,7 @@ class neueKunde
 					$dataBezahlung[':kndId'] = $dbh->lastInsertId();
 					$dbh->prepare($paymentSql)->execute($dataBezahlung);
 					$dbh->commit();
-					$output = ['info' => 'Neuer Kunde wurde erfolgreich hinzugefügt.'];
+					$output = ['saved' => true, 'info' => 'Neuer Kunde wurde erfolgreich hinzugefügt.'];
 				}
 			} catch (\Throwable $ex) {
 				if ($dbh->inTransaction()) {

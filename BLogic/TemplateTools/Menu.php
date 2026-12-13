@@ -142,6 +142,22 @@ class Menu
 	<?php
 	}//public static function adminMenu()
 
+
+	public static function visibleItems(): array
+	{
+		$login = User::getUserLogin();
+		$groups = User::getUserGroup() ?: [];
+		$allowed = static function ($item) use ($login, $groups) {
+			return in_array($login, $item['user']) || self::multi_in_array($groups, $item['group']);
+		};
+		$items = [];
+		foreach (array_filter(self::$menuArr, $allowed) as $item) {
+			$item['linksList'] = array_values(array_filter($item['linksList'] ?? [], $allowed));
+			$items[] = $item;
+		}
+		return $items;
+	}
+
 	public static function adminMenu(){
 		$login = User::getUserLogin();
 		$gruppen = User::getUserGroup() ?: [];

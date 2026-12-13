@@ -8,7 +8,7 @@ use PDO as PDO;
 
 class CommentToolsHtml
 {
-	private static function getComments($kndId)
+	public static function getComments($kndId)
 	{
 		$dbh = DBFactory::getDBH();
 

@@ -1,0 +1,122 @@
+{% from 'Components/icons.twig' import icon %}
+{% set admin = constant('BASIS_URL') ~ '/admin' %}
+{% set query = filters|merge({size: size}) %}
+{% set sort = filters.sort == 'asc' ? 'desc' : 'asc' %}
+<div id="customer-results" data-total="{{ total }}" data-query="{{ filters|url_encode }}">
+{% if clients %}
+    <table class="table table-hover align-middle customer-table mb-0" aria-label="Kunden">
+        <thead>
+            <tr>
+                <th scope="col" aria-sort="{{ filters.sort == 'asc' ? 'ascending' : (filters.sort == 'desc' ? 'descending' : 'none') }}">
+                    <a href="?{{ query|merge({sort: sort})|url_encode }}" aria-label="Nach Nachnamen sortieren">
+                        Kunde {% if filters.sort == 'number' %}{{ icon('sort', 14) }}{% else %}{{ filters.sort == 'asc' ? '↑' : '↓' }}{% endif %}
+                    </a>
+                </th>
+                <th scope="col">Kurs &amp; Termin</th>
+                <th scope="col" class="contact-col">Kontakt</th>
+                <th scope="col" class="payment-col">Zahlungsart</th>
+                <th scope="col" class="text-end">Aktionen</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for client in clients %}
+            {% set name = (client.vorname ~ ' ' ~ client.name)|trim %}
+            {% set course = client.course %}
+            {% set slot = client.slot %}
+            {% set phone = client.handy ?: client.telefon %}
+            {% set open %}data-bs-toggle="offcanvas" data-bs-target="#client-panel" aria-controls="client-panel" data-client="{{ client.kndId }}"{% endset %}
+            {% set identity %}
+                <span class="customer-id">
+                    {% include 'Components/Zahlungslogo.twig' %}
+                    <span>
+                        <span class="customer-name">{{ name ?: 'Unbekannt' }}</span>
+                        <span class="customer-flags">
+                            <span>Nr. {{ client.kundenNummer }}</span>
+                            {% if client.payment %}<span class="d-lg-none">{{ client.payment }}</span>{% endif %}
+                            {% if not client.istFotoErlaubt %}<span class="flag warn">{{ icon('noPhoto', 13) }} Fotoverbot</span>{% endif %}
+                            {% if not client.courses %}<span class="flag warn">Ohne Kurs</span>
+                            {% elseif not client.active %}<span class="flag inactive">Abgemeldet</span>{% endif %}
+                            {% if client.kundenNummer|first|lower == 'i' %}<span class="flag integra">Integra</span>{% endif %}
+                            {% if client.age is not null and client.age < 4 %}<span class="flag warn">Unter 4</span>{% endif %}
+                        </span>
+                    </span>
+                </span>
+            {% endset %}
+            {% set pay %}<a class="btn btn-surface btn-sm pay" href="{{ admin }}/bezahlenById/{{ client.kndId }}">Bezahlen</a>{% endset %}
+            <tr>
+                <td>
+                    <button class="open-customer" {{ open }}>{{ identity }}</button>
+                    <template id="client-{{ client.kndId }}">
+                        {{ identity }}
+                        <section>
+                            <h3>Persönliche Daten</h3>
+                            {{ client.anrede }} {{ name }}
+                            {% if client.geburtsdatum and client.geburtsdatum != '0000-00-00' %}
+                                <div>{{ client.geburtsdatum|date('d.m.Y') }} · {{ client.age }} Jahre</div>
+                            {% endif %}
+                            <div>{{ client.strasse }} {{ client.strNr }}<br>{{ client.plz }} {{ client.stadt }}</div>
+                        </section>
+                        <section>
+                            <h3>Kontakt</h3>
+                            {% if client.telefon %}<div>Telefon <a href="tel:{{ client.telefon }}">{{ client.telefon }}</a></div>{% endif %}
+                            {% if client.handy %}<div>Handy <a href="tel:{{ client.handy }}">{{ client.handy }}</a></div>{% endif %}
+                            {% if client.email %}<a href="mailto:{{ client.email }}">{{ client.email }}</a>{% endif %}
+                            {% if not phone and not client.email %}Keine Kontaktdaten{% endif %}
+                        </section>
+                        <section>
+                            <h3>Kurse ({{ client.courses|length }})</h3>
+                            {% for item in client.courses %}
+                                <div class="mb-3">
+                                    <strong>{{ item.kurName }}</strong>
+                                    {% set teacher = teachers[item.lehrId] %}
+                                    {% if teacher %}<div>{{ teacher.vorname }} {{ teacher.name }}</div>{% endif %}
+                                    <small>{{ item.von|date('d.m.Y') }} – {{ item.bis|date('d.m.Y') }}</small>
+                                    {% for plan in item.stundenplan %}
+                                        <div>{{ indxToWeekday(plan.wochentag) }} {{ plan.anfang|slice(0,5) }}–{{ plan.ende|slice(0,5) }} · Raum {{ plan.raum }}</div>
+                                    {% endfor %}
+                                </div>
+                            {% endfor %}
+                        </section>
+                        <section>
+                            <h3>Zahlungsart</h3>{{ client.payment ?: '–' }}
+                            <div class="mt-3 d-flex gap-2">
+                                <a class="btn btn-primary" href="{{ admin }}/kundeById/{{ client.kndId }}">Kundenakte öffnen</a>
+                                {{ pay }}
+                            </div>
+                        </section>
+                    </template>
+                </td>
+                <td class="course-col">
+                    {% if course %}
+                        <button class="open-customer" {{ open }}>
+                            {{ course.kurName }}
+                            {% if client.courses|length > 1 %}<span class="sw-badge">+{{ client.courses|length - 1 }}</span>{% endif %}
+                            {% if slot %}
+                                <small>{{ indxToWeekday(slot.wochentag) }} {{ slot.anfang|slice(0,5) }} · Raum {{ slot.raum }}
+                                {% if course.stundenplan|length > 1 %} · +{{ course.stundenplan|length - 1 }} Termin{{ course.stundenplan|length > 2 ? 'e' }}{% endif %}</small>
+                            {% endif %}
+                        </button>
+                    {% else %}–{% endif %}
+                </td>
+                <td class="contact-col">
+                    {% if phone %}<a href="tel:{{ phone }}">{{ phone }}</a>{% endif %}
+                    {% if client.email %}<small><a href="mailto:{{ client.email }}">{{ client.email }}</a></small>{% endif %}
+                    {% if not phone and not client.email %}–{% endif %}
+                </td>
+                <td class="payment-col">{{ client.payment ?: '–' }}</td>
+                <td class="text-end text-nowrap">
+                    {{ pay }}
+                    <button class="open-customer chevron" {{ open }} aria-label="Details zu {{ name }}">{{ icon('right', 19) }}</button>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% include 'Components/KundenPagination.twig' %}
+{% else %}
+    <div class="text-center p-5 border-top">Keine passenden Kunden gefunden.
+        <a class="d-block mt-2" href="{{ admin }}/kundenListe">Alle Filter zurücksetzen</a>
+    </div>
+    <input type="hidden" name="size" form="customer-search" value="{{ size }}">
+{% endif %}
+</div>

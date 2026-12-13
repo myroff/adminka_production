@@ -1,0 +1,104 @@
+#profile { max-width: 1260px; margin-inline: auto; overflow-wrap: anywhere; }
+.profile-heading { display: flex; align-items: center; gap: 1rem; padding: 1.25rem; }
+.payment-logo {
+    grid-template: 100% / 100%;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 3.5rem;
+    height: 3.5rem;
+    background: #fff;
+    border: 1px solid var(--bs-border-color);
+    color: #006f69;
+    font-weight: 700;
+    font-size: .8rem;
+}
+.payment-logo img {
+    width: 86%;
+    height: 86%;
+    min-width: 0;
+    min-height: 0;
+    object-fit: contain;
+}
+
+.profile-tabs { padding-inline: .5rem; border-top: 1px solid var(--bs-border-color); }
+.profile-tabs .nav-link {
+    color: var(--bs-secondary-color);
+    font-weight: 600;
+    padding: .8rem 1rem;
+    border-bottom: 3px solid transparent;
+}
+.profile-tabs .nav-link.active, .profile-tabs .nav-link:hover { color: var(--sw-accent); border-color: currentColor; }
+.profile-tabs span { display: inline-block; font-size: .75rem; background: var(--sw-bg); border-radius: 2rem; padding: 1px .45rem; }
+.profile-tabs .active span { background: var(--sw-tint); }
+.profile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.profile-grid section { padding: .25rem .55rem .6rem; }
+#profile h2 {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    margin: 0;
+    padding: .85rem .55rem .65rem;
+    font-weight: 650;
+    font-size: 1.02rem;
+}
+#profile h2 svg, .lesson-data button { color: var(--sw-accent); }
+.profile-field {
+    display: grid;
+    width: 100%;
+    grid-template-columns: 35% minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .5rem;
+    border: 0;
+    border-top: 1px solid var(--bs-border-color);
+    background: transparent;
+    text-align: left;
+    color: inherit;
+    padding: .67rem .6rem;
+}
+.profile-field strong { font-weight: 550; }
+.profile-field svg { color: var(--bs-secondary-color); opacity: .7; }
+.profile-field:is(:focus-visible, :hover) { background: var(--sw-tint); border-radius: .45rem; }
+.profile-field:is(:focus-visible, :hover) svg { opacity: 1; color: var(--sw-accent); }
+.profile-consent { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 1rem; }
+.profile-consent h2 { grid-column: 1 / -1; }
+.profile-consent button { grid-template-columns: auto 1fr auto; }
+.profile-consent strong { text-align: right; }
+#profile #edit-title { padding: 1rem; border-bottom: 1px solid var(--bs-border-color); }
+#editor { width: min(94vw, 29rem); color: var(--bs-body-color); }
+#editor.wide { width: min(94vw, 44rem); }
+#editor::backdrop { background: rgb(9 20 35 / 55%); }
+#editor label { font-size: .85rem; font-weight: 550; }
+#editor :is(input:not([type=checkbox],[type=radio]), select, textarea) { margin-top: .25rem; }
+#editor form { display: flex; flex-direction: column; max-height: 88dvh; }
+#editor form > div:first-of-type { overflow-y: auto; }
+body:has(#editor[open]) { overflow: hidden; }
+#course-season { width: auto; max-width: 100%; }
+#course-options, #referral-results { max-height: 29vh; overflow-y: auto; }
+#course-options label { cursor: pointer; }
+#course-options label:has(:checked) { background: var(--sw-tint); color: var(--sw-accent); }
+.lesson-data { display: grid; gap: .75rem; grid-template-columns: 1fr 1fr 1.3fr 2fr; }
+.lesson-data small { display: block; color: var(--bs-secondary-color); }
+.lesson-data button { background: none; border: 0; padding: 0; text-align: left; }
+.lesson-data button:hover { text-decoration: underline; }
+.note { white-space: pre-wrap; }
+@media (max-width: 991.98px) {
+    .profile-grid, .profile-consent { grid-template-columns: 1fr; }
+    .profile-consent button { grid-template-columns: 35% 1fr auto; }
+    .profile-consent strong { text-align: left; }
+    .lesson-data { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 639.98px) {
+    .profile-heading { flex-wrap: wrap; padding: 1rem; gap: .75rem; }
+    .profile-heading > div { flex-basis: calc(100% - 4.5rem); }
+    .profile-heading .btn { width: 100%; }
+    .profile-tabs { display: grid; grid-template-columns: 1fr 1fr; padding: .25rem; }
+    .profile-tabs .nav-link { padding: .6rem .1rem; font-size: .84rem; }
+    .profile-tabs .nav-link.active { background: var(--sw-tint); border-radius: .4rem; border-color: transparent; }
+    .profile-field, .profile-consent button { grid-template-columns: 1fr auto; gap: .12rem; }
+    .profile-field span:first-child { font-size: .8rem; }
+    .profile-field svg { grid-area: 1 / 2 / 3; }
+    .profile-field strong { grid-column: 1; }
+    #back-list { font-size: .8rem; }
+}

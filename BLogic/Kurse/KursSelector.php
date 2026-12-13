@@ -174,6 +174,19 @@ $('#<?=$SearchPanel_formId?>').submit(function (e){
 
 		$res = $this->searchDates($sArr);
 
+		if (($_POST['format'] ?? '') === 'json') {
+			$fields = array_flip(['kurId', 'season_id', 'date_start', 'date_end', 'kurName', 'vorname', 'name',
+				'kurPreis', 'kurMinAlter', 'kurMaxAlter', 'kurMinKlasse', 'kurMaxKlasse', 'kunden_in_kurs', 'maxKnd']);
+			$courses = [];
+			foreach ($res as $course) {
+				$row = array_intersect_key($course, $fields);
+				$row['schedule'] = trim(str_replace('<br>', ' ', Fltr::printSqlTermin($course['termin'])));
+				$courses[] = $row;
+			}
+			header('Content-Type: application/json');
+			exit(json_encode($courses));
+		}
+
 		if(empty($res))
 		{
 			$output = "<option>keine passende Einträge gefunden</option>";
@@ -306,14 +319,13 @@ $('#<?=$SearchPanel_formId?>').submit(function (e){
 				$matchedKurId = array_merge($matchedKurId, $seasonalKurId);
 			}
 
-			if(!empty($matchedKurId)) {
-
-				$q .= " WHERE k.kurId IN('".implode("','", $matchedKurId)."')";
-
-				if(isset($searchArr[':season_id'])) {
-					$q .= " AND st.season_id=:season_id";
-					$searchInfo[':season_id'] = $searchArr[':season_id'];
-				}
+			if (empty($matchedKurId)) {
+				return [];
+			}
+			$q .= " WHERE k.kurId IN (".implode(',', array_map('intval', $matchedKurId)).")";
+			if (isset($searchArr[':season_id'])) {
+				$q .= " AND st.season_id=:season_id";
+				$searchInfo[':season_id'] = $searchArr[':season_id'];
 			}
 		}
 

@@ -1,0 +1,59 @@
+{% extends 'main_v2.html.twig' %}
+{% from 'Components/icons.twig' import icon %}
+{% set activeMenu = '/admin/kundenListe' %}
+{% block styles %}
+    <link rel="stylesheet" href="{{ assets }}/css/kundenliste.css">
+    <link rel="stylesheet" href="{{ assets }}/css/kunden-bearbeiten.css">
+{% endblock %}
+{% block content %}
+    <div class="d-flex align-items-center justify-content-between gap-3 flex-wrap mb-3">
+        <h1 class="d-flex align-items-center gap-2 mb-0">{{ pageName }}
+            <span class="sw-badge" id="result-count" aria-live="polite">{{ total }}</span>
+        </h1>
+        <div class="d-flex gap-2 flex-wrap">
+            <a class="btn btn-surface" id="classic-view" href="?{{ switchQuery }}">Klassische Ansicht</a>
+            <a class="btn btn-primary" href="{{ base }}/admin/neueKunde">{{ icon('plus') }} Neuer Kunde</a>
+        </div>
+    </div>
+    <section class="sw-panel" aria-label="Kundensuche">
+        <form action="{{ base }}/admin/kundenBearbeitenListe" method="get" id="customer-search" class="p-3" role="search">
+            <div class="search-bar">
+                <label class="quick-search">
+                    {{ icon('search', 18) }}
+                    <input type="search" class="form-control" name="q" value="{{ filters.q }}" placeholder="Name oder Kundennummer"
+                           aria-label="Name oder Kundennummer" autocomplete="off">
+                </label>
+                <select class="form-select" name="sort" aria-label="Sortierung">
+                    {% for key, label in {number:'Kundennr. absteigend', asc:'Nachname A–Z', desc:'Nachname Z–A'} %}
+                        <option value="{{ key }}" {{ key == filters.sort ? 'selected' }}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <button type="button" class="btn btn-surface" data-bs-toggle="collapse" data-bs-target="#filters"
+                        aria-controls="filters" aria-expanded="{{ filterCount ? 'true' : 'false' }}">
+                    {{ icon('filter') }} Filter <span id="filter-count">{{ filterCount ? '(' ~ filterCount ~ ')' }}</span>
+                </button>
+            </div>
+            <div class="collapse {{ filterCount ? 'show' }}" id="filters">
+                <div class="row g-2 align-items-end pt-3">
+                    {% for key, label in {vorname:'Vorname', name:'Nachname', plz:'PLZ', stadt:'Stadt'} %}
+                        <label class="col-6 col-lg">{{ label }}
+                            <input type="text" name="{{ key }}" class="form-control mt-1" value="{{ filters[key] }}"
+                                   {% if key == 'plz' %}inputmode="numeric"{% endif %}>
+                        </label>
+                    {% endfor %}
+                    <div class="col-12 col-lg-auto d-flex justify-content-end align-items-center gap-3 ms-lg-2">
+                        <a href="{{ base }}/admin/kundenBearbeitenListe">Zurücksetzen</a>
+                        <button class="btn btn-primary" type="submit">Suchen</button>
+                    </div>
+                </div>
+            </div>
+        </form>
+        <div class="alert alert-danger mx-3" id="search-error" role="alert" hidden>
+            Suche fehlgeschlagen. <button class="btn btn-surface" form="customer-search">Erneut versuchen</button>
+        </div>
+        {% include 'KundeBearbeiten/Ergebnisse.twig' %}
+    </section>
+{% endblock %}
+{% block scripts %}
+    <script src="{{ assets }}/js/kundenliste.js?v=2"></script>
+{% endblock %}

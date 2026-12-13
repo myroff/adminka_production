@@ -8,6 +8,7 @@ class FunctionLoader extends \Twig\Extension\AbstractExtension
     public function getFunctions()
     {
         return [
+            new \Twig\TwigFunction('adminMenuItems', [\TemplateTools\Menu::class, 'visibleItems']),
             new \Twig\TwigFunction('getAdminMenu',       [$this, 'getAdminMenu'], ['is_safe' => array('all')]),
             new \Twig\TwigFunction('printSqlKursTermin', [$this, 'printSqlKursTermin'], ['is_safe' => array('all')]),
             new \Twig\TwigFunction('indxToWeekday',	     [$this, 'indxToWeekday'], ['is_safe' => array('all')]),

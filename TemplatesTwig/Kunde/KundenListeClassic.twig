@@ -1,0 +1,203 @@
+{% extends "main.html.twig" %}
+{% set customStyleContent %}
+    #horizontalMenu { position: sticky; display: flow-root; }
+    #mainContent { margin-top: 20px; }
+    .classic-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 12px 10px; }
+{% endset %}
+
+{% block content %}
+    <div class="classic-heading dont-print">
+        <strong>Kundenliste · Klassische Ansicht</strong>
+        <a class="waves-effect waves-light btn-small" href="?{{ switchQuery }}">Neue Ansicht</a>
+    </div>
+    <div id="searchPanel" class="dont-print">
+        <form id="searchFrom" class="col s12" method="GET">
+            <input type="hidden" name="view" value="classic">
+            <input type="hidden" name="sort" value="{{ filters.sort }}">
+            <input type="hidden" name="size" value="{{ size }}">
+            <div class="row">
+                <div class="input-field col s12 m2">
+                    <label for="first_name">Vorname</label>
+                    <input name="vorname" type="text" value="{{ filters.vorname }}" id="first_name">
+                </div>
+                <div class="input-field col s12 m2">
+                    <label for="last_name">Nachname</label>
+                    <input name="name" type="text" value="{{ filters.name }}" id="last_name">
+                </div>
+                <div class="input-field col s12 m2">
+                    <select name="wochentag" id="wochentag">
+                        <option value=""></option>
+                        {% for day in ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'] %}
+                            <option value="{{ loop.index }}" {{ filters.wochentag == loop.index ? 'selected' }}>{{ day }}</option>
+                        {% endfor %}
+                    </select>
+                    <label for="wochentag">Tag</label>
+                </div>
+                <div class="input-field col s12 m2">
+                    <input type="text" class="timepicker" name="zeit" id="zeit" value="{{ filters.zeit }}">
+                    <label for="zeit">Zeit</label>
+                </div>
+                <div class="input-field col s12 m2">
+                    <label >
+                        <input name="showIntegra" type="checkbox" value="1" {% if filters.showIntegra == 1 %}checked{% endif %} ><span>Integra.</span>
+                    </label>
+                </div>
+                <div class="input-field col s12 m2">
+                    <label for="abgemeldet">
+                        <input name="abgemeldet" type="checkbox" value="1" id="abgemeldet" {% if filters.abgemeldet == 1 %}checked{% endif %} ><span>Abgemeldet</span>
+                    </label>
+                </div>
+            </div>
+            <div class="row">
+                <div class="input-field col s12 m4">
+                    <label for="kur_name">Kurse</label>
+                    <input name="kur_name" type="text" value="{{ filters.kur_name }}" id="kur_name">
+                </div>
+                <div class="input-field col s12 m2">
+                    <select name="s_lehrId" id="s_lehrId">
+                        <option value=""></option>
+                        {% for id, teacher in teachers %}
+                            <option value="{{ id }}" {{ filters.s_lehrId == id ? 'selected' }}>
+                                {{ teacher.anrede }} {{ teacher.vorname }} {{ teacher.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                    <label for="s_lehrId">Lehrer</label>
+                </div>
+                <div class="input-field col s12 m2">
+                    <select name="s_season" id="s_season">
+                        {% if not filters.s_season %}<option value="">Aktuelle Kurse</option>{% endif %}
+                        <option value="-1" {{ filters.s_season == '-1' ? 'selected' }}>Alle</option>
+                        {% for season in seasons %}
+                            <option value="{{ season.season_id }}" {{ season.season_id == filters.s_season ? 'selected' }}>
+                                {{ season.season_name }} ({{ season.date_start }}-{{ season.date_end }})
+                            </option>
+                        {% endfor %}
+                    </select>
+                    <label for="s_season">Season</label>
+                </div>
+                <div class="input-field col s12 m4">
+                    <input type="text" name="q" id="quick-search" value="{{ filters.q }}">
+                    <label for="quick-search">Name oder Kundennummer</label>
+                </div>
+            </div>
+            <div class="row">
+                <div class="input-field col s12 m2">
+                    <button type="submit" class="waves-effect waves-light btn-small">Suchen</button>
+                </div>
+            </div>
+        </form>
+    </div>
+    <!-- results -->
+    <div id="anzDerKunden">
+        {{ total }} Kunden
+    </div>
+    <form method="post" target="_blank" id="printClients"
+        action="{{ constant('BASIS_URL') }}/admin/kundenListePrint?{{ filters|url_encode }}">
+        <button class="waves-effect waves-light btn-small dont-print" type="submit">Auswahl drucken</button>
+    </form>
+    <div id="resultsDiv">
+        <table class="kundenResTbl highlight">
+            <thead>
+                <tr>
+                    <th>
+                        Info
+                    </th>
+                    <th>
+                        Bezahlen
+                    </th>
+                    <th>
+                        Kurse
+                    </th>
+                    {% for key, label in columns %}
+                        {% if key == 'telefon' %}<th>Adresse</th>{% endif %}
+                        <th>
+                            <label><input type="checkbox" form="printClients" name="print_{{ key }}"><span>{{ key == 'name' ? 'Name' : label }}</span></label>
+                        </th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for client in clients %}
+                    {% set stl = "" %}
+                    {% if (client.courses is empty) or (client.active == '0') %}
+                        {% set stl = "background:yellow;" %}
+                    {% elseif client.kundenNummer|first == 'i' %}
+                        {% set stl = "background:Khaki;" %}
+                    {% endif %}
+                    {% if not client.istFotoErlaubt %}
+                        {% set stl = stl ~ "border-left:5px solid red;" %}
+                    {% endif %}
+                    <tr style="{{stl}}">
+                        <td>
+                            <a href="{{constant('BASIS_URL')}}/admin/kundeById/{{client.kndId}}">Info</a><br>
+                            {% if client.paymentLogo %}
+                                <img class="isCashImg" src="{{ constant('PUBLIC_URL') }}/img/payment_logo/{{ client.paymentLogo|url_encode }}" alt="{{ client.payment }}" title="{{ client.payment }}">
+                            {% else %}
+                                {{ client.payment ?: '–' }}
+                            {% endif %}
+                            <div class="clients-list-icons" style="width:100%; clear: both;">
+                                {% if client.istFotoErlaubt is empty %}
+                                    <img class="icon" src="{{constant('BASIS_URL')}}/Public/img/icon.no-photo.svg" alt="Fotoverbot">
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td>
+                            <a href="{{constant('BASIS_URL')}}/admin/bezahlenById/{{client.kndId}}">Bezahlen</a>
+                        </td>
+                        <td class="columnClientsCurses">
+                            {% for course in client.courses %}
+                                <b>{{ course.kurName }}</b><br>
+                                [{{ course.von|date('d.m.Y') }} - {{ course.bis|date('d.m.Y') }}]<br>
+                                {% for plan in course.stundenplan %}
+                                    {{ indxToWeekday(plan.wochentag) }} {{ plan.anfang | date('H:i') }} - {{ plan.ende | date('H:i') }}<br>
+                                    Raum: {{ plan.raum }}<br>
+                                {% endfor %}
+                            {% endfor %}
+                        </td>
+                        <td>
+                            {{ client.kundenNummer }}
+                        </td>
+                        <td>
+                            {{ client.anrede }}
+                        </td>
+                        <td>
+                            {{ client.vorname }}
+                        </td>
+                        <td>
+                            {{ client.name }}
+                        </td>
+                        {% if client.age is not null and client.age < 4 %}{% set alterColor = "color:red;" %}{% else %}{% set alterColor = "" %}{% endif %}
+                        <td style="{{alterColor}}" class="columnAlter">
+                            {{ client.age }}
+                        </td>
+                        <td>
+                            {% if client.geburtsdatum and client.geburtsdatum != '0000-00-00' %}{{ client.geburtsdatum|date('d.m.Y') }}{% endif %}
+                        </td>
+                        <td>
+                            {{client.strasse}} {{client.strNr}}<br>
+                            {{client.plz}} {{client.stadt}}
+                        </td>
+                        <td>
+                            {{ client.telefon }}
+                        </td>
+                        <td>
+                            {{ client.handy }}
+                        </td>
+                        <td>
+                            {{ client.email }}
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="13">Nach Ihrer Anfrage wurden keine Daten gefunden.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endblock %}
+{% block jsFooter %}
+    M.FormSelect.init(document.querySelectorAll('#searchFrom select'));
+    M.Timepicker.init(document.getElementById('zeit'), {twelveHour: false, showClearBtn: true});
+{% endblock %}

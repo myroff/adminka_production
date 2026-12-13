@@ -1,0 +1,23 @@
+{% from 'Components/icons.twig' import icon %}
+<section class="tab-pane" id="kommentare" role="tabpanel" aria-labelledby="tab-kommentare">
+    <button type="button" class="btn btn-primary mb-3" data-edit="Neuer Kommentar" data-action="ajaxAddNewKndKomm">{{ icon('plus') }} Kommentar hinzufügen</button>
+    <template><textarea class="form-control" name="comment" rows="5" aria-label="Kommentar" required></textarea></template>
+    {% for comment in comments %}
+        <article class="sw-panel mb-2 p-3">
+            <div class="d-flex gap-2 align-items-center flex-wrap">
+                <strong>{{ comment.vorname }} {{ comment.name }}</strong>
+                <small class="me-auto text-body-secondary">{{ comment.created }}{% if comment.updated %} · Geändert am {{ comment.updated }}{% endif %}</small>
+                <button class="btn btn-sm btn-surface" data-edit="Kommentar bearbeiten" data-action="ajaxUpdateKndKomm">{{ icon('edit') }} Bearbeiten</button>
+                <template>
+                    <input type="hidden" name="cmntId" value="{{ comment.cmntId }}">
+                    <textarea class="form-control" name="comment" rows="5" aria-label="Kommentar" required>{{ comment.comment }}</textarea>
+                </template>
+                <button class="btn btn-sm text-danger-emphasis" data-edit="Kommentar löschen?" data-action="ajaxDeleteKndKomm" data-danger="Löschen">Löschen</button>
+                <template><input type="hidden" name="cmntId" value="{{ comment.cmntId }}"><p class="note">{{ comment.comment }}</p></template>
+            </div>
+            <p class="note mb-0 mt-2">{{ comment.comment }}</p>
+        </article>
+    {% else %}
+        <div class="sw-panel text-body-secondary text-center p-4">Noch keine Kommentare.</div>
+    {% endfor %}
+</section>

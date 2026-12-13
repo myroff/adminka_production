@@ -26,56 +26,59 @@ class KundeBearbeiten
 {
     public function showList()
     {
-        $sArr = array();
-        $sArr[':vorname'] = empty($_POST['vorname']) ? '' : $_POST['vorname'];
-        $sArr[':name'] = empty($_POST['name']) ? '' : $_POST['name'];
+        header('Cache-Control: private, no-store');
+        header('Vary: X-Swiff-View', false);
+        $partial = ($_SERVER['HTTP_X_SWIFF_VIEW'] ?? '') === 'kunden-results';
+        $classic = !$partial && KundenAnsicht::isClassic('kundenBearbeitenListe');
+        $db = \MVC\DBFactory::getDBH();
 
-        $res = $this->searchDates($sArr);
+        // Keep accepting the previous form's POST requests.
+        $filters = KundenSuche::filters($_POST + $_GET, ['plz', 'stadt']);
+        [$conditions, $params] = KundenSuche::nameConditions($filters);
+        foreach (['plz', 'stadt'] as $key) {
+            if (isset($filters[$key])) {
+                $conditions[] = "k.$key LIKE ?";
+                $params[] = $filters[$key] . '%';
+            }
+        }
+        $where = $conditions ? ' WHERE ' . implode(' AND ', $conditions) : '';
+        $count = $db->prepare('SELECT COUNT(*) FROM kunden k' . $where);
+        $count->execute($params);
+        $total = (int) $count->fetchColumn();
+        $pagination = KundenSuche::pagination($total, $_GET);
+        ['size' => $size, 'offset' => $offset, 'page' => $page] = $pagination;
+        $order = KundenSuche::order($filters['sort']);
+        $limit = $classic ? '' : " LIMIT $size OFFSET $offset";
 
-        include_once BASIS_DIR.'/Templates/KundeBearbeiten/KundeBearbeitenListe.tmpl.php';
-        return;
-    }
-
-    private function searchDates($searchArr)
-    {
-
-        $dbh = \MVC\DBFactory::getDBH();
-        if(!$dbh)
-        {
-            return FALSE;
+        // This directory also includes customers without a course or payment record.
+        $sql = "SELECT k.kndId, k.kundenNummer, k.anrede, k.vorname, k.name, k.geburtsdatum,
+                       k.strasse, k.strNr, k.plz, k.stadt, k.telefon, k.handy, k.email,
+                       pm.payment_name AS payment, pm.logo_file AS paymentLogo
+                FROM kunden k
+                LEFT JOIN payment_data pd ON pd.kndId = k.kndId
+                LEFT JOIN payment_methods pm ON pm.payment_id = pd.payment_id
+                $where ORDER BY $order$limit";
+        $stmt = $db->prepare($sql);
+        $stmt->execute($params);
+        $clients = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $switchQuery = http_build_query($filters + [
+            'view' => $classic ? 'modern' : 'classic',
+            'size' => $size,
+            'page' => $page,
+        ]);
+        if ($classic) {
+            include BASIS_DIR . '/Templates/KundeBearbeiten/KundeBearbeitenListe.tmpl.php';
+            return;
         }
 
-        $where = "";
-
-        //delete empty entries
-        $searchArr = array_filter($searchArr);
-
-        foreach ($searchArr as $key => $value)
-        {
-            $where .= substr($key, 1) . " LIKE ";
-            $where .= $key;
-            $searchArr[$key] .= "%";
-            $where .= " AND ";
+        foreach ($clients as $index => $client) {
+            $clients[$index]['paymentLogo'] = KundenSuche::paymentLogo($client['paymentLogo']);
         }
-
-        $where = substr($where, 0, -5);
-
-        $q = "SELECT * FROM kunden LEFT JOIN payment_data USING (kndId)";
-        $q .= empty($where) ? '' : " WHERE " . $where;
-        $q .= " ORDER BY LENGTH(kundenNummer) DESC, kundenNummer DESC";
-
-        try
-        {
-            $sth = $dbh->prepare($q);
-            $sth->execute($searchArr);
-            $rs = $sth->fetchAll(PDO::FETCH_ASSOC);
-
-            return $rs;
-
-        } catch (Exception $ex) {
-            //print $ex;
-            return FALSE;
-        }
+        $vars = compact('clients', 'filters', 'total', 'switchQuery') + $pagination;
+        $vars['pageName'] = 'Kunden bearbeiten';
+        $vars['filterCount'] = count(array_diff_key($filters, ['sort' => true, 'q' => true]));
+        $template = $partial ? 'Ergebnisse.twig' : 'Liste.twig';
+        (new \Viewer\Viewer())->display('KundeBearbeiten/' . $template, $vars);
     }
 
     public function showKundeById($kndId)
@@ -87,23 +90,51 @@ class KundeBearbeiten
             return FALSE;
         }
 
+        header('Cache-Control: private, no-store');
+        $classic = KundenAnsicht::isClassic('kundeBearbeitenById');
+        if (isset($_POST['referralSearch'])) {
+            $filters = KundenSuche::filters($_POST);
+            [$conditions, $params] = KundenSuche::nameConditions($filters);
+            $conditions[] = 'k.kndId <> ?';
+            $params[] = $kndId;
+            $search = $dbh->prepare('SELECT k.kndId, k.kundenNummer, k.vorname, k.name, k.strasse, k.strNr, k.plz, k.stadt
+                FROM kunden k WHERE ' . implode(' AND ', $conditions) . ' ORDER BY k.name, k.vorname LIMIT 51');
+            $search->execute($params);
+            header('Content-Type: application/json');
+            echo json_encode($search->fetchAll(PDO::FETCH_ASSOC));
+            return;
+        }
+
         $meldung = ['status' => 'ok', 'message' => ""];
 
         if(!empty($_POST['updateItemTable_Form_Name']))
         {
             $itemName = trim($_POST['updateItemTable_Form_Name']);
-            $itemName = preg_replace("/\s+/  ", " ", $itemName);
+            $itemName = preg_replace("/\s+/", " ", $itemName);
         }
 
         if(isset($_POST['updateItemTable_Form_Value']))
         {
             $itemValue = trim($_POST['updateItemTable_Form_Value']);
-            $itemValue = preg_replace("/\s+/  ", " ", $itemValue);
+            $itemValue = preg_replace("/\s+/", " ", $itemValue);
         }
 
         if(isset($itemName) AND isset($itemValue))
         {
             $updateStatus = self::updateItemInDB($kndId,$itemName,$itemValue);
+
+            if (isset($_POST['profileUpdate'])) {
+                header('Content-Type: application/json');
+                $result = ['status' => $updateStatus['status']];
+                if ($result['status'] === 'duplicate') {
+                    $result['duplicateId'] = $updateStatus['duplicateData']['kndId'];
+                    $result['message'] = 'Diese Kundendaten sind bereits vorhanden.';
+                } else {
+                    $result['message'] = strip_tags($updateStatus['message']);
+                }
+                echo json_encode($result);
+                return;
+            }
 
             if ($updateStatus['status'] === 'duplicate') {
 
@@ -123,28 +154,16 @@ class KundeBearbeiten
 
         $q = "SELECT k.*"
                 .", pd.zdId, pd.kontoinhaber, pd.zdStrasse, pd.zdHausnummer, pd.zdPlz, pd.zdOrt, pd.bankName, pd.iban, pd.bic, pd.payment_id"
-                .", pm.payment_name, GROUP_CONCAT(m.anrede,' ',m.vorname,' ',m.name) as mitarbeiter, GROUP_CONCAT(empf.vorname,' ', empf.name) as empfohlenDurch"
+                .", pm.payment_name, pm.logo_file, GROUP_CONCAT(m.anrede,' ',m.vorname,' ',m.name) as mitarbeiter, GROUP_CONCAT(empf.vorname,' ', empf.name) as empfohlenDurch"
                 ." FROM kunden as k"
                 ." LEFT JOIN payment_data as pd USING(kndId)"
                 ." LEFT JOIN payment_methods as pm USING(payment_id)"
                 ." LEFT JOIN mitarbeiter as m ON k.erstelltVom = m.mtId"
                 ." LEFT JOIN kunden as empf ON empf.kndId=k.empfohlenId"
-                ." WHERE k.kndId=:kndId";
-        /*
-        $qu = "SELECT khk.*, k.*, l.vorname, l.name,"
-                    ." group_concat('{\"wochentag\":\"',st.wochentag,'\",\"time\":\"', TIME_FORMAT(st.anfang, '%H:%i'),' - ', TIME_FORMAT(st.ende, '%H:%i'),'\"}' SEPARATOR',') as termin"
-                ." FROM kundehatkurse as khk LEFT JOIN kurse as k USING(kurId)"
-                ." LEFT JOIN lehrer as l USING(lehrId)"
-                ." LEFT JOIN stundenplan as st USING(kurId)"
-                ." WHERE khk.kndId=:kndId"
-                ." GROUP BY khk.eintrId "
-                ." ORDER By khk.eintrId DESC";
-        */
-        $res = array();
-        $ures = array();
+                ." WHERE k.kndId=:kndId GROUP BY k.kndId";
 
         // get max kundenNummer
-        $qMaxKndId = "SELECT * FROM kunden ORDER BY CONVERT (kundenNummer, UNSIGNED) DESC LIMIT 1";
+        $qMaxKndId = "SELECT kundenNummer FROM kunden ORDER BY CONVERT (kundenNummer, UNSIGNED) DESC LIMIT 1";
 
         try
         {
@@ -154,23 +173,45 @@ class KundeBearbeiten
 
             $sthMaxKndId = $dbh->query($qMaxKndId);
             $resMaxKndId = $sthMaxKndId->fetch(PDO::FETCH_ASSOC);
-
-            #$sth = $dbh->prepare($qu);
-            #$sth->execute(array(":kndId" => $kndId));
-            #$ures = $sth->fetchAll(PDO::FETCH_ASSOC);
-        } catch (Exception $ex) {
-            print $ex;
-            return FALSE;
+        } catch (\PDOException $ex) {
+            http_response_code(500);
+            echo 'Kundendaten konnten nicht geladen werden.';
+            return;
+        }
+        if (!$res) {
+            http_response_code(404);
+            echo 'Kunde nicht gefunden.';
+            return;
         }
         //set Geburtsdatum to string format
         $res['geburtsdatum']	= Fltr::sqlDateToStr($res['geburtsdatum']);
         $res['printZahlungsArt']= Fltr::printZahlungsArt($res['payment_id']);
 
-        $vars['pageName']	= "Kunde bearbeiten";
+        $vars['pageName'] = "Kunde bearbeiten";
         $vars['client']		= $res;
-        #$vars['lessons']	= $ures;
         $vars['meldung']	= $meldung;
         $vars['requestUri']	= $_SERVER['REQUEST_URI'];
+
+        $vars['maxKundenNummer'] = $resMaxKndId['kundenNummer'];
+        if (!$classic) {
+            $vars['client']['payment'] = $res['payment_name'];
+            $vars['client']['paymentLogo'] = KundenSuche::paymentLogo($res['logo_file']);
+            $vars['paymentMethods'] = PaymentApi::getSelectorData();
+            $vars['comments'] = CmntTlsHtml::getComments($kndId);
+            $vars['seasons'] = $dbh->query('SELECT season_id, season_name, date_start, date_end, is_active
+                FROM seasons ORDER BY date_start DESC')->fetchAll(PDO::FETCH_ASSOC);
+            $season = null;
+            foreach ($vars['seasons'] as $entry) {
+                if (isset($_GET['season']) ? $_GET['season'] === (string)$entry['season_id'] : $entry['is_active']) {
+                    $season = $entry['season_id'];
+                    break;
+                }
+            }
+            $vars['season'] = $season;
+            $vars['lessons'] = ClientsCourses::getCoursesData($kndId, $season);
+            (new \Viewer\Viewer())->display('KundeBearbeiten/Profil.twig', $vars);
+            return;
+        }
 
         $vars['kursSelector']			= KurSel::getKursSelector("kurId", 'k_kurId', "10", "/admin/ajaxKursSelectorUpdate", 1);
         $vars['empfohlenDurchSelector']	= Empf::setButton("empfohlenId", 1);
@@ -184,14 +225,6 @@ class KundeBearbeiten
         $bezahlMethoden					= PaymentApi::getSelectorData();
         $vars['zahlenMitSelector']		= TmplTls::printMaterializeSelector($bezahlMethoden, "updateBankDates_Form_Value", "zahlenMit", "", "", 0);
 
-        $vars['maxKundenNummer']		= $resMaxKndId['kundenNummer'];
-/*
-        $options = []; #array('cache' => TWIG_CACHE_DIR);
-        $loader = new \Twig_Loader_Filesystem(TWIG_TEMPLATE_DIR);
-        $twig = new \Twig_Environment($loader, $options);
-        $twigTmpl = $twig->load('/KundeBearbeiten/KundeBearbeitenById.twig');
-        echo $twigTmpl->render($vars);
-*/
         $viewer = new \Viewer\Viewer();
         $viewer->display('/KundeBearbeiten/KundeBearbeitenById.twig', $vars);
         return;
@@ -486,7 +519,7 @@ class KundeBearbeiten
             return ['status' => 'duplicate', 'duplicateData' => $duplicate];
         }
 
-        $q = "UPDATE kunden SET $in = :itemVal WHERE kndId = $kId";
+        $q = "UPDATE kunden SET $in = :itemVal WHERE kndId = :kndId";
 
 
         $dbh = \MVC\DBFactory::getDBH();
@@ -498,10 +531,9 @@ class KundeBearbeiten
         try
         {
             $sth = $dbh->prepare($q);
-            $res = $sth->execute(array(":itemVal" => $itemVal));
+            $res = $sth->execute(array(":itemVal" => $itemVal, ":kndId" => $kId));
 
-        } catch (Exception $ex) {
-            print $ex;
+        } catch (\PDOException $ex) {
             return ['status' => 'error', 'message' => "Fehler beim Update."];
         }
 

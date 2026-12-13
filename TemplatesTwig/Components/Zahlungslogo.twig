@@ -1,0 +1,9 @@
+<span class="payment-logo" title="{{ client.payment ?: 'Keine Zahlungsart' }}">
+    {% if client.paymentLogo %}
+        <img src="{{ constant('PUBLIC_URL') }}/img/payment_logo/{{ client.paymentLogo|url_encode }}"
+             alt="{{ client.payment }}">
+    {% else %}
+        <span class="visually-hidden">{{ client.payment ?: 'Keine Zahlungsart' }}</span>
+        <span aria-hidden="true">{{ client.payment == 'BuT-Paket' ? 'BuT' : (client.payment ? client.payment|slice(0, 3) : '–') }}</span>
+    {% endif %}
+</span>

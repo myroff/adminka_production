@@ -1,189 +1,121 @@
-{% extends "main.html.twig" %}
+{% extends 'main_v2.html.twig' %}
+{% from 'Components/icons.twig' import icon %}
+{% set activeMenu = '/admin/kundenListe' %}
+{% block styles %}
+    <link rel="stylesheet" href="{{ assets }}/css/kundenliste.css">
+{% endblock %}
 {% block content %}
-  <div id="searchPanel" class="dont-print">
-	<form id="searchFrom" class="col s12" method="GET">
-	  <div class="row">
-		<div class="input-field col s12 m2">
-		  <label for="first_name">Vorname</label>
-		  <input name="vorname" type="text" value="{{ sArr[':vorname'] }}" id="first_name">
-		</div>
-
-		<div class="input-field col s12 m2">
-		  <label for="last_name">Nachname</label>
-		  <input name="name" type="text" value="{{ sArr[':name'] }}" id="last_name">
-		</div>
-
-		<div class="input-field col s12 m2">
-		  {{ wochentag | raw }}
-		</div>
-
-		<div class="input-field col s12 m2">
-		  {{ zeit | raw }}
-		</div>
-
-		<div class="input-field col s12 m2">
-		  <label >
-			<input name="showIntegra" type="checkbox" value="1" {% if sArr[':showIntegra'] == 1 %}checked{% endif %} ><span>Integra.</span>
-		  </label>
-		</div>
-
-		<div class="input-field col s12 m2">
-		  <label for="abgemeldet">
-			<input name="abgemeldet" type="checkbox" value="1" id="abgemeldet" {% if sArr[':abgemeldet'] == 1 %}checked{% endif %} ><span>Abgemeldet</span>
-		  </label>
-		</div>
-
-	  </div>
-
-	  <div class="row">
-		<div class="input-field col s12 m4">
-		  <label for="kur_name">Kurse</label>
-		  <input name="kur_name" type="text" value="{{ sArr[':kur_name'] }}" id="kur_name">
-		</div>
-		<div class="input-field col s12 m2">
-		  {{ s_lehrId | raw }}
-		</div>
-		<div class="input-field col s12 m2">
-		  {{ s_season | raw }}
-		</div>
-	  </div>
-
-	  <div class="row">
-		<div class="input-field col s12 m2">
-		  <button type="submit" class="waves-effect waves-light btn-small">Suchen</button>
-		</div>
-	  </div>
-
-	</form>
-  </div>
-  <!-- results -->
-  <div id="anzDerKunden">
-	{{ data|length }} Kunden
-  </div>
-
-  <form method="post" target="_blank" id="printClients"
-        action="{{ constant('BASIS_URL') }}/admin/kundenListePrint?{{ printQuery }}">
-    <button class="waves-effect waves-light btn-small dont-print" type="submit">Auswahl drucken</button>
-  </form>
-  <div id="resultsDiv">
-	<table class="kundenResTbl highlight">
-	  <thead>
-	  <tr>
-		<th>
-			Info
-		</th>
-		<th>
-			Bezahlen
-		</th>
-		<th>
-			Kurse
-		</th>
-		<th>
-			<label><input type="checkbox" form="printClients" name="print_kndnr"><span>Knd.-Nr.</span></label>
-		</th>
-		<th>
-			<label><input type="checkbox" form="printClients" name="print_anrede"><span>Anrede</span></label>
-		</th>
-		<th>
-			<label><input type="checkbox" form="printClients" name="print_vorname"><span>Vorname</span></label>
-		</th>
-		<th>
-			<label><input type="checkbox" form="printClients" name="print_name"><span>Name</span></label>
-		</th>
-		<th>
-			<label><input type="checkbox" form="printClients" name="print_alter"><span>Alter</span></label>
-		</th>
-		<th>
-			<label><input type="checkbox" form="printClients" name="print_geburtsdatum"><span>Geburtsdatum</span></label>
-		</th>
-		<th>
-			Adresse
-		</th>
-		<th>
-			<label><input type="checkbox" form="printClients" name="print_telefon"><span>Telefon</span></label>
-		</th>
-		<th>
-			<label><input type="checkbox" form="printClients" name="print_handy"><span>Handy</span></label>
-		</th>
-		<th>
-			<label><input type="checkbox" form="printClients" name="print_email"><span>Email</span></label>
-		</th>
-	  </tr>
-	  </thead>
-	  <tbody>
-	  {% for client in data %}
-		{% set stl = "" %}
-		{% if (client.courses is empty) or (client.is_active_client == '0') %}
-		  {% set stl = "background:yellow;" %}
-		{% elseif client.kundenNummer|first == 'i' %}
-		  {% set stl = "background:Khaki;" %}
-		{% endif %}
-		{%  if client.istFotoErlaubt == 0 %}
-		  {% set stl = stl ~ "border-left:5px solid red;" %}
-		{% endif %}
-		<tr style="{{stl}}">
-		  <td>
-			<a href="{{constant('BASIS_URL')}}/admin/kundeById/{{client.kndId}}">Info</a><br>
-			<img class="isCashImg" src="{{constant('BASIS_URL')}}/Public/img/payment_logo/{{ client.logo_file }}">
-			<div class="clients-list-icons" style="width:100%; clear: both;">
-			{% if client.istFotoErlaubt is empty %}
-				<img class="icon" src="{{constant('BASIS_URL')}}/Public/img/icon.no-photo.svg" />
-			{% endif %}
-			</div>
-		  </td>
-		  <td>
-			<a href="{{constant('BASIS_URL')}}/admin/bezahlenById/{{client.kndId}}">Bezahlen</a>
-		  </td>
-		  <td class="columnClientsCurses">
-			{# printSqlKursTermin(client.kurse) #}
-			{% for course in client.courses %}
-				<b>{{ course.kurName }}</b><br>
-				[{{ course.von|date('d.m.Y') }} - {{ course.bis|date('d.m.Y') }}]<br>
-				{% for plan in course.stundenplan %}
-					{{ indxToWeekday(plan.wochentag) }} {{ plan.anfang | date('H:i') }} - {{ plan.ende | date('H:i') }}<br>
-					Raum: {{ plan.raum }}<br>
-				{% endfor %}
-			{% endfor %}
-		  </td>
-		  <td>
-			{{ client.kundenNummer }}
-		  </td>
-		  <td>
-			{{ client.anrede }}
-		  </td>
-		  <td>
-			{{ client.vorname }}
-		  </td>
-		  <td>
-			{{ client.name }}
-		  </td>
-		  {% if client.alter < 4 %}{% set alterColor = "color:red;" %}{% else %}{% set alterColor = "" %}{% endif %}
-		  <td style="{{alterColor}}" class="columnAlter">
-			{{ client.alter }}
-		  </td>
-		  <td>
-			{{ client.geburtsdatum|date("d.m.Y") }}
-		  </td>
-		   <td>
-			 {{client.strasse}} {{client.strNr}}<br>
-			 {{client.plz}} {{client.stadt}}
-		  </td>
-		  <td>
-			{{ client.telefon }}
-		  </td>
-		  <td>
-			{{ client.handy }}
-		  </td>
-		  <td>
-			{{ client.email }}
-		  </td>
-		</tr>
-	  {% else %}
-	  <tr>
-		<td colspan="13">Nach Ihrer Anfrage wurden keine Daten gefunden.</td>
-	  </tr>
-	  {% endfor %}
-	  </tbody>
-	</table>
-  </div>
+    <div class="d-flex align-items-center justify-content-between gap-3 flex-wrap mb-3">
+        <h1 class="d-flex align-items-center gap-2 mb-0">Kundenliste
+            <span class="sw-badge" id="result-count" aria-live="polite">{{ total }}</span>
+        </h1>
+        <div class="d-flex gap-2 flex-wrap">
+            <a class="btn btn-surface" id="classic-view" href="?{{ switchQuery }}">Klassische Ansicht</a>
+            <button type="button" class="btn btn-surface" id="print-button" data-bs-toggle="modal" data-bs-target="#print-dialog"
+                    {% if total == 0 %}disabled{% endif %}>{{ icon('print') }} Drucken</button>
+            <a class="btn btn-primary" href="{{ base }}/admin/neueKunde">{{ icon('plus') }} Neuer Kunde</a>
+        </div>
+    </div>
+    <section class="sw-panel" aria-label="Kundensuche">
+        <form action="{{ base }}/admin/kundenListe" method="get" id="customer-search" class="p-3" role="search">
+            <input type="hidden" name="sort" value="{{ filters.sort }}">
+            <div class="search-bar">
+                <label class="quick-search">
+                    {{ icon('search', 18) }}
+                    <input type="search" class="form-control" name="q" value="{{ filters.q }}" placeholder="Name oder Kundennummer"
+                           aria-label="Name oder Kundennummer" autocomplete="off">
+                </label>
+                <select class="form-select" name="s_season" aria-label="Saison">
+                    {% if not filters.s_season %}<option value="">Aktuelle Kurse</option>{% endif %}
+                    {% for season in seasons %}
+                        <option value="{{ season.season_id }}" {{ season.season_id == filters.s_season ? 'selected' }}>
+                            Saison {{ season.season_name }}
+                        </option>
+                    {% endfor %}
+                    <option value="-1" {{ filters.s_season == '-1' ? 'selected' }}>Alle Saisons</option>
+                </select>
+                <button type="button" class="btn btn-surface" data-bs-toggle="collapse" data-bs-target="#filters"
+                        aria-controls="filters" aria-expanded="{{ filterCount ? 'true' : 'false' }}">
+                    {{ icon('filter') }} Filter <span id="filter-count">{{ filterCount ? '(' ~ filterCount ~ ')' }}</span>
+                </button>
+            </div>
+            <div class="collapse {{ filterCount ? 'show' }}" id="filters">
+                <div class="row g-3 pt-3">
+                    {% for key, label in {vorname:'Vorname', name:'Nachname', kur_name:'Kurs'} %}
+                        <label class="col-sm-4 col-xl-2">{{ label }}
+                            <input type="text" name="{{ key }}" class="form-control mt-1" value="{{ filters[key] }}">
+                        </label>
+                    {% endfor %}
+                    <label class="col-sm-5 col-xl-2">Lehrkraft
+                        <select name="s_lehrId" class="form-select mt-1">
+                            <option value="">Alle Lehrkräfte</option>
+                            {% for teacherId, teacher in teachers %}
+                                <option value="{{ teacherId }}" {{ filters.s_lehrId == teacherId ? 'selected' }}>
+                                    {{ teacher.anrede }} {{ teacher.vorname }} {{ teacher.name }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label class="col-7 col-sm-4 col-xl-2">Wochentag
+                        <select name="wochentag" class="form-select mt-1">
+                            <option value="">Alle Tage</option>
+                            {% for day in ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'] %}
+                                <option value="{{ loop.index }}" {{ filters.wochentag == loop.index ? 'selected' }}>{{ day }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label class="col-5 col-sm-3 col-xl-2">Zeit
+                        <input type="time" class="form-control mt-1" name="zeit" value="{{ filters.zeit }}">
+                    </label>
+                </div>
+                <div class="d-flex flex-wrap gap-3 align-items-center pt-3">
+                    <label><input class="form-check-input me-1" type="checkbox" name="showIntegra" value="1" {{ filters.showIntegra ? 'checked' }}> Inkl. Integra</label>
+                    <label><input class="form-check-input me-1" type="checkbox" name="abgemeldet" value="1" {{ filters.abgemeldet ? 'checked' }}> Inkl. Abgemeldete</label>
+                    <a class="ms-sm-auto" href="{{ base }}/admin/kundenListe">Zurücksetzen</a>
+                    <button class="btn btn-primary" type="submit">Suchen</button>
+                </div>
+            </div>
+        </form>
+        <div class="alert alert-danger mx-3" id="search-error" role="alert" hidden>
+            Suche fehlgeschlagen. <button class="btn btn-surface" form="customer-search">Erneut versuchen</button>
+        </div>
+        {% include 'Kunde/KundenResults.twig' %}
+    </section>
+    <aside class="offcanvas offcanvas-end" tabindex="-1" id="client-panel" aria-labelledby="client-title">
+        <div class="offcanvas-header border-bottom">
+            <h2 class="offcanvas-title h5" id="client-title">Kundendetails</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Schließen"></button>
+        </div>
+        <div class="offcanvas-body"></div>
+    </aside>
+    <div class="modal fade" id="print-dialog" tabindex="-1" aria-labelledby="print-title">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <form class="modal-content" id="print-form" method="post" target="_blank"
+                  action="{{ base }}/admin/kundenListePrint?{{ filters|url_encode }}">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="print-title">Druckauswahl</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Alle Treffer der aktuellen Suche (<span id="print-count">{{ total }}</span>), über alle Seiten hinweg.</p>
+                    <fieldset>
+                        <legend class="fs-6 fw-semibold">Spalten auswählen</legend>
+                        <div class="row g-3">
+                            {% for key, column in columns %}
+                                <label class="col-6"><input class="form-check-input me-1" type="checkbox" name="print_{{ key }}"
+                                    {{ key in ['kndnr','vorname','name','handy'] ? 'checked' }}> {{ column }}</label>
+                            {% endfor %}
+                        </div>
+                    </fieldset>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-surface" type="button" data-bs-dismiss="modal">Abbrechen</button>
+                    <button class="btn btn-primary" type="submit">{{ icon('print') }} Druckvorschau</button>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock %}
+{% block scripts %}
+    <script src="{{ assets }}/js/kundenliste.js?v=2"></script>
 {% endblock %}

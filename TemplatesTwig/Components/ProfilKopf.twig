@@ -1,0 +1,29 @@
+{% from 'Components/icons.twig' import icon %}
+<header class="sw-panel mb-3">
+    <div class="profile-heading">
+        {% include 'Components/Zahlungslogo.twig' %}
+        <div class="flex-grow-1">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <h1 class="mb-0">{{ client.vorname }} {{ client.name }}</h1>
+                <span class="sw-badge">Nr. {{ client.kundenNummer }}</span>
+            </div>
+            <div class="d-flex flex-wrap gap-2 column-gap-3 mt-1 text-body-secondary small">
+                <span>{{ client.payment ?: 'Keine Zahlungsart' }}</span>
+                <span class="{{ not client.istFotoErlaubt ? 'text-danger-emphasis' }}">{{ icon(client.istFotoErlaubt ? 'check' : 'noPhoto', 15) }} {{ client.istFotoErlaubt ? 'Fotos erlaubt' : 'Keine Fotos' }}</span>
+                <span class="{{ not client.istDatenschutzAkzeptiert ? 'text-warning-emphasis' }}">{{ icon(client.istDatenschutzAkzeptiert ? 'check' : 'document', 15) }} Datenschutz {{ client.istDatenschutzAkzeptiert ? 'akzeptiert' : 'offen' }}</span>
+            </div>
+        </div>
+        {% if showEdit %}
+            <a class="btn btn-surface" href="{{ base }}/admin/kundeBearbeitenById/{{ client.kndId }}">{{ icon('edit') }} Bearbeiten</a>
+        {% endif %}
+        <a class="btn btn-primary" href="{{ base }}/admin/bezahlenById/{{ client.kndId }}">{{ icon('card') }} Bezahlen</a>
+    </div>
+    <div class="profile-tabs nav" role="tablist" aria-label="Kundendaten">
+        {% for id, title in tabs %}
+            <button class="nav-link {{ loop.first ? 'active' }}" type="button" role="tab" id="tab-{{ id }}"
+                    data-bs-toggle="tab" data-bs-target="#{{ id }}" aria-controls="{{ id }}" aria-selected="{{ loop.first ? 'true' : 'false' }}">
+                {{ title }}{% if id == 'kurse' %} <span>{{ lessons|length }}</span>{% elseif id == 'kommentare' %} <span>{{ comments|length }}</span>{% endif %}
+            </button>
+        {% endfor %}
+    </div>
+</header>

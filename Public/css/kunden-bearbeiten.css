@@ -1,0 +1,47 @@
+.edit-table th:first-child { width: 26%; }
+.edit-table th:nth-child(2) { width: 14%; }
+.edit-table th:nth-child(3) { width: 22%; }
+.edit-table th:nth-child(4) { width: auto; }
+.edit-table th:last-child { width: 9.5rem; }
+.edit-table .mobile-label { display: none; }
+.edit-table .birth, .edit-table .contact { font-variant-numeric: tabular-nums; }
+.edit-table .customer-id > div, .edit-table .contact > div { min-width: 0; }
+.edit-table .customer-flags { display: block; }
+.edit-table .pay { white-space: nowrap; }
+@media (max-width: 899.98px) {
+    .edit-table, .edit-table tbody { display: block; }
+    .edit-table thead { display: none; }
+    .edit-table tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: .55rem;
+        padding: 1rem;
+        border-top: 1px solid var(--bs-border-color);
+    }
+    .edit-table tr > td:nth-child(n) {
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        box-shadow: none;
+        background: transparent;
+    }
+    .edit-table tr > td:last-child { grid-column: 2; grid-row: 1; }
+    .edit-table tr > td:is(.birth, .address, .contact) {
+        display: grid;
+        grid-column: 1 / -1;
+        grid-template-columns: 7rem minmax(0, 1fr);
+        gap: .5rem;
+    }
+    .edit-table .mobile-label { display: inline; font-size: .82rem; color: var(--bs-secondary-color); }
+    .edit-table small { display: inline; font-size: inherit; }
+    .edit-table .contact a { display: block; }
+    .edit-table .pay { min-height: 40px; }
+}
+@media (max-width: 449.98px) {
+    .edit-table tr { padding: .85rem; }
+    .edit-table .pay { padding-inline: .5rem; }
+    .edit-table .pay svg { display: none; }
+    .edit-table tr > td:is(.birth, .address, .contact) { grid-template-columns: 6rem minmax(0, 1fr); }
+    .search-bar .form-select { font-size: .8rem; }
+}

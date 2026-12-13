@@ -1,0 +1,79 @@
+{% from 'Components/icons.twig' import icon %}
+{% set admin = constant('BASIS_URL') ~ '/admin' %}
+{% set query = filters|merge({size: size}) %}
+<div id="customer-results" data-total="{{ total }}">
+{% if clients %}
+    <table class="table table-hover align-middle customer-table edit-table mb-0" aria-label="Kunden bearbeiten">
+        <thead>
+            <tr>
+                <th scope="col" aria-sort="{{ filters.sort == 'asc' ? 'ascending' : (filters.sort == 'desc' ? 'descending' : 'none') }}">
+                    <a href="?{{ query|merge({sort: filters.sort == 'asc' ? 'desc' : 'asc'})|url_encode }}" aria-label="Nach Nachnamen sortieren">
+                        Kunde {% if filters.sort == 'number' %}{{ icon('sort', 14) }}{% else %}{{ filters.sort == 'asc' ? '↑' : '↓' }}{% endif %}
+                    </a>
+                </th>
+                <th scope="col">Geburtsdatum</th>
+                <th scope="col">Adresse</th>
+                <th scope="col">Kontakt</th>
+                <th scope="col" class="text-end">Aktion</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for client in clients %}
+            {% set name = (client.vorname ~ ' ' ~ client.name)|trim %}
+            {% set editUrl = admin ~ '/kundeBearbeitenById/' ~ client.kndId %}
+            <tr>
+                <td>
+                    <div class="customer-id">
+                        {% include 'Components/Zahlungslogo.twig' %}
+                        <div>
+                            <a class="customer-name" href="{{ editUrl }}">{{ name ?: 'Unbekannt' }}</a>
+                            <div class="customer-flags">
+                                {% if client.anrede %}{{ client.anrede }} · {% endif %}Nr. {{ client.kundenNummer }}
+                            </div>
+                        </div>
+                    </div>
+                </td>
+                <td class="birth">
+                    <span class="mobile-label">Geburtsdatum</span>
+                    {% if client.geburtsdatum and client.geburtsdatum != '0000-00-00' %}
+                        <time datetime="{{ client.geburtsdatum }}">{{ client.geburtsdatum|date('d.m.Y') }}</time>
+                    {% else %}–{% endif %}
+                </td>
+                <td class="address">
+                    <span class="mobile-label">Adresse</span>
+                    <div>
+                        {{ client.strasse }} {{ client.strNr }}
+                        <small>{{ client.plz }} {{ client.stadt }}</small>
+                        {% if not (client.strasse or client.strNr or client.plz or client.stadt) %}–{% endif %}
+                    </div>
+                </td>
+                <td class="contact">
+                    <span class="mobile-label">Kontakt</span>
+                    <div>
+                        {% if client.handy %}
+                            <a href="tel:{{ client.handy }}" title="Handy">{{ client.handy }}</a>
+                        {% endif %}
+                        {% if client.telefon and client.telefon != client.handy %}
+                            <a class="d-block" href="tel:{{ client.telefon }}" title="Telefon">{{ client.telefon }}</a>
+                        {% endif %}
+                        {% if client.email %}<small><a href="mailto:{{ client.email }}">{{ client.email }}</a></small>{% endif %}
+                        {% if not (client.handy or client.telefon or client.email) %}–{% endif %}
+                    </div>
+                </td>
+                <td class="text-end">
+                    <a class="btn btn-surface pay" href="{{ editUrl }}" aria-label="{{ name }} bearbeiten">
+                        {{ icon('edit', 15) }} Bearbeiten
+                    </a>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% include 'Components/KundenPagination.twig' %}
+{% else %}
+    <div class="text-center p-5 border-top">Keine passenden Kunden gefunden.
+        <a class="d-block mt-2" href="{{ admin }}/kundenBearbeitenListe">Alle Filter zurücksetzen</a>
+    </div>
+    <input type="hidden" name="size" form="customer-search" value="{{ size }}">
+{% endif %}
+</div>

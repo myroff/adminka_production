@@ -1,0 +1,36 @@
+<h2>Bezahlungen</h2>
+{% if calendar.invalidPeriod %}
+    <p>Bitte die Kursdaten prüfen. Unplausible Zeiträume fehlen im Kalender.</p>
+{% endif %}
+{% if calendar.start %}
+    <p>Erste Anmeldung am {{ calendar.start|date('d.m.Y') }}<br>
+       Ende der Anmeldung am {{ calendar.end|date('d.m.Y') }}</p>
+{% endif %}
+{% if calendar.years %}
+    <table id="mntListe">
+        {% for year, months in calendar.years %}
+            <tr><th colspan="12">{{ year }}</th></tr>
+            <tr>
+                {% for number in 1..12 %}
+                    {% set month = months[number] %}
+                    <td {% if month.invoices %}style="background:#c9ebda"{% elseif month.enrolled %}style="background:#fff0c1"{% endif %}>
+                        {{ number }}
+                        {% for id, invoice in month.invoices %}
+                            <p><b>Rechnung Nr. {{ id }}</b><br>
+                                {% for item in invoice.items %}
+                                    {{ item.name ?: 'Position ohne Kurs' }} · {{ (item.cents / 100)|number_format(2, ',', '.') }} €<br>
+                                {% endfor %}
+                                Summe {{ (invoice.total / 100)|number_format(2, ',', '.') }} €<br>
+                                {{ invoice.comment }}
+                            </p>
+                        {% else %}
+                            {% if month.enrolled %}<br>Keine Rechnung{% endif %}
+                        {% endfor %}
+                    </td>
+                {% endfor %}
+            </tr>
+        {% endfor %}
+    </table>
+{% else %}
+    <p>Keine Anmeldungen oder Rechnungen vorhanden.</p>
+{% endif %}

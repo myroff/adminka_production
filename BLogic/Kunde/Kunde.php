@@ -1,186 +1,174 @@
 <?php
 namespace Kunde;
-use PDO as PDO;
-use \Tools\TmplTools as TmplTls;
-use \Kurse\Seasons as Seasons;
+
+use Kurse\Seasons;
+use MVC\DBFactory;
+use PDO;
+use Viewer\Viewer;
 
 class Kunde
 {
-    private function filterPostData()
-    {
-        $sArr = array();
-        $sArr[':vorname']     = empty($_GET['vorname'])     ? '' : $_GET['vorname'];
-        $sArr[':name']        = empty($_GET['name'])        ? '' : $_GET['name'];
-        $sArr[':kur_name']    = empty($_GET['kur_name'])    ? '' : $_GET['kur_name'];
-        $sArr[':lehrId']      = empty($_GET['s_lehrId'])    ? '' : $_GET['s_lehrId'];
-        $sArr[':wochentag']   = empty($_GET['wochentag'])   ? '' : $_GET['wochentag'];
-        $sArr[':zeit']        = empty($_GET['zeit'])        ? '' : $_GET['zeit'];
-        $sArr[':showIntegra'] = empty($_GET['showIntegra']) ? '' : $_GET['showIntegra'];
-        $sArr[':abgemeldet']  = empty($_GET['abgemeldet'])  ? '' : $_GET['abgemeldet'];
-        $sArr[':season']      = empty($_GET['s_season'])    ? (Seasons::getActiveSeasonId() ?? '') : $_GET['s_season'];
+    private const PRINT_COLUMNS = [
+        'kndnr' => ['Knd.-Nr.', 'k.kundenNummer'],
+        'anrede' => ['Anrede', 'k.anrede'],
+        'vorname' => ['Vorname', 'k.vorname'],
+        'name' => ['Nachname', 'k.name'],
+        'alter' => ['Alter', 'TIMESTAMPDIFF(YEAR, k.geburtsdatum, CURDATE())'],
+        'geburtsdatum' => ['Geburtsdatum', 'k.geburtsdatum'],
+        'telefon' => ['Telefon', 'k.telefon'],
+        'handy' => ['Handy', 'k.handy'],
+        'email' => ['E-Mail', 'k.email'],
+    ];
 
-        return $sArr;
+    private function filters(): array
+    {
+        $filters = KundenSuche::filters($_GET, [
+            'kur_name', 's_lehrId', 'wochentag', 'zeit', 'showIntegra', 'abgemeldet', 's_season',
+        ]);
+        $filters['s_season'] = $filters['s_season'] ?? (string) Seasons::getActiveSeasonId();
+        return $filters;
+    }
+
+    // List and print share the same selection, including old first/last name bookmarks.
+    private function selection(array $filters): array
+    {
+        $from = ' FROM kunden k
+            LEFT JOIN kundehatkurse kc USING (kndId)
+            LEFT JOIN payment_data pd ON pd.kndId = k.kndId
+            LEFT JOIN payment_methods pm ON pm.payment_id = pd.payment_id
+            LEFT JOIN kurse kr USING (kurId)
+            LEFT JOIN lehrer l USING (lehrId)
+            LEFT JOIN stundenplan st ON kc.season_id = st.season_id AND kc.kurId = st.kurId';
+        [$where, $params] = KundenSuche::nameConditions($filters);
+        if (isset($filters['kur_name'])) {
+            $where[] = 'kr.kurName LIKE ?';
+            $params[] = $filters['kur_name'] . '%';
+        }
+        foreach (['s_lehrId' => 'l.lehrId = ?', 'wochentag' => 'st.wochentag = ?',
+                  'zeit' => 'TIME(?) BETWEEN st.anfang AND st.ende'] as $key => $condition) {
+            if (isset($filters[$key])) {
+                $where[] = $condition;
+                $params[] = $filters[$key];
+            }
+        }
+        if (empty($filters['showIntegra'])) {
+            $where[] = "k.kundenNummer NOT LIKE 'i%'";
+        }
+        if ($filters['s_season'] !== '-1') {
+            if ($filters['s_season'] !== '') {
+                $where[] = 'kc.season_id = ?';
+                $params[] = (int) $filters['s_season'];
+            }
+            if (empty($filters['abgemeldet'])) {
+                $where[] = 'CURDATE() BETWEEN kc.von AND kc.bis';
+            }
+        }
+        return [$from . ($where ? ' WHERE ' . implode(' AND ', $where) : ''), $params];
     }
 
     public function showList()
     {
-        $sArr = $this->filterPostData();
+        $db = DBFactory::getDBH();
+        header('Cache-Control: private, no-store');
+        header('Vary: X-Swiff-View', false);
+        $partial = ($_SERVER['HTTP_X_SWIFF_VIEW'] ?? '') === 'kunden-results';
+        $classic = !$partial && KundenAnsicht::isClassic('kundenListe');
+        $filters = $this->filters();
+        [$selection, $params] = $this->selection($filters);
+        $count = $db->prepare('SELECT COUNT(DISTINCT k.kndId)' . $selection);
+        $count->execute($params);
+        $total = (int) $count->fetchColumn();
+        $pagination = KundenSuche::pagination($total, $_GET);
+        ['size' => $size, 'offset' => $offset, 'page' => $page] = $pagination;
+        // The classic table displays the complete selection, as before.
+        $limit = $classic ? '' : " LIMIT $size OFFSET $offset";
+        $order = KundenSuche::order($filters['sort']);
+        $sql = "SELECT k.kndId, k.kundenNummer, k.anrede, k.vorname, k.name, k.geburtsdatum,
+                k.strasse, k.strNr, k.plz, k.stadt, k.handy, k.telefon, k.email, k.istFotoErlaubt,
+                TIMESTAMPDIFF(YEAR, k.geburtsdatum, CURDATE()) AS age,
+                MAX(CURDATE() BETWEEN kc.von AND kc.bis) AS active,
+                MIN(kc.eintrId) AS matchedCourse,
+                pm.payment_name AS payment, pm.logo_file AS paymentLogo
+                $selection GROUP BY k.kndId ORDER BY $order$limit";
+        $stmt = $db->prepare($sql);
+        $stmt->execute($params);
+        $clients = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $season = (int) $filters['s_season'];
+        $courses = (new Models\ClientsCourses())->getCoursesByClient(
+            array_column($clients, 'kndId'), $season > 0 ? $season : null
+        );
+        foreach ($clients as $index => $client) {
+            $clients[$index]['paymentLogo'] = KundenSuche::paymentLogo($client['paymentLogo']);
 
-        $vars['data']       = $this->searchDates($sArr);
+            $items = $courses[$client['kndId']] ?? [];
+            $clients[$index]['courses'] = $items;
+            if ($classic) {
+                continue;
+            }
+            foreach ($items as $course) {
+                if ($course['eintrId'] != $client['matchedCourse']) {
+                    continue;
+                }
+                $clients[$index]['course'] = $course;
+                foreach ($course['stundenplan'] as $slot) {
+                    if (isset($filters['wochentag']) && $filters['wochentag'] != $slot['wochentag']) {
+                        continue;
+                    }
+                    $time = $filters['zeit'] ?? '';
+                    if ($time && ($time < substr($slot['anfang'], 0, 5) || $time > $slot['ende'])) {
+                        continue;
+                    }
+                    $clients[$index]['slot'] = $slot;
+                    break;
+                }
+                break;
+            }
+        }
 
-        $vars['printQuery'] = http_build_query($_GET);
-        $vars['pageName']   = "Kundenliste";
-        $vars['sArr']       = $sArr;
-        $vars['s_lehrId']   = TmplTls::getLehrerSelector("s_lehrId", "s_lehrId", $sArr[':lehrId'], "Lehrer", 1);
-        $vars['wochentag']  = TmplTls::getWeekdaySelector("wochentag", "wochentag", $sArr[':wochentag'], "Tag", 1);
-        $vars['zeit']       = TmplTls::getTimeSelector("zeit", "zeit", $sArr[':zeit'], "Zeit");
-        $vars['s_season']   = TmplTls::getSeasonsSelector("s_season", "s_season", $sArr[':season'], "Season", 1, ['-1' => 'Alle']);
-        $viewer = new \Viewer\Viewer();
-        $viewer->display('/Kunde/KundenListe.twig', $vars);
+        $vars = compact('clients', 'filters', 'total') + $pagination;
+        $vars['teachers'] = $db->query('SELECT lehrId, anrede, vorname, name FROM lehrer ORDER BY vorname, name')
+            ->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
+        $viewer = new Viewer();
+        if ($partial) {
+            $viewer->display('Kunde/KundenResults.twig', $vars);
+            return;
+        }
+        $vars['pageName'] = 'Kundenliste';
+        $vars['columns'] = array_map(static function ($field) {
+            return $field[0];
+        }, self::PRINT_COLUMNS);
+        $vars['seasons'] = (new Seasons())->searchDates();
+        $vars['filterCount'] = count(array_diff_key($filters, array_flip(['sort', 's_season', 'q'])));
+        $vars['switchQuery'] = http_build_query($filters + [
+            'view' => $classic ? 'modern' : 'classic',
+            'size' => $size,
+            'page' => $page,
+        ]);
+        $viewer->display($classic ? 'Kunde/KundenListeClassic.twig' : 'Kunde/KundenListe.twig', $vars);
     }
+
     public function printList()
     {
-        $sArr = $this->filterPostData();
-
-        $selectArr = [];
-        $selectArr[] = isset($_POST['print_kndnr']) ? "k.kundenNummer as 'Knd.-Nr.'" : '';
-        $selectArr[] = isset($_POST['print_anrede']) ? "k.anrede as 'Anrede'" : '';
-        $selectArr[] = isset($_POST['print_vorname']) ? "k.vorname as 'Vorname'" : '';
-        $selectArr[] = isset($_POST['print_name']) ? "k.name as 'Name'": '';
-        $selectArr[] = isset($_POST['print_alter']) ? "TIMESTAMPDIFF(YEAR,k.geburtsdatum,CURDATE()) as 'Alter'": '';
-        $selectArr[] = isset($_POST['print_geburtsdatum']) ? "k.geburtsdatum as 'Geburtsdatum'" : '';
-        $selectArr[] = isset($_POST['print_telefon']) ? "k.telefon as 'Telefon'" : '';
-        $selectArr[] = isset($_POST['print_handy']) ? "k.handy as 'Handy'" : '';
-        $selectArr[] = isset($_POST['print_email']) ? "k.email as 'Email'" : '';
-
-        $selectArr = array_filter($selectArr);
-        if (!$selectArr) {
+        $columns = [];
+        foreach (self::PRINT_COLUMNS as $key => [$label, $expression]) {
+            if (isset($_POST['print_' . $key])) {
+                $columns[] = "$expression AS '$label'";
+            }
+        }
+        if (!$columns) {
             echo 'Bitte wählen Sie mindestens eine Spalte zum Drucken aus.';
             return;
         }
-        $arrayToPrint = $this->searchDates($sArr, $selectArr);
-
-//add title over table
-        if( isset($_POST['print_titel']) && !empty($_POST['print_titel']) ){
+        $filters = $this->filters();
+        [$selection, $params] = $this->selection($filters);
+        $sql = 'SELECT ' . implode(', ', $columns) . $selection .
+            ' GROUP BY k.kndId ORDER BY ' . KundenSuche::order($filters['sort']);
+        $stmt = DBFactory::getDBH()->prepare($sql);
+        $stmt->execute($params);
+        $arrayToPrint = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        if (is_string($_POST['print_titel'] ?? null) && $_POST['print_titel'] !== '') {
             $arrayToPrint['print_titel'] = $_POST['print_titel'];
         }
-
-        include_once BASIS_DIR.'/Templates/PrintArray.tmpl.php';
-        return;
-    }
-    private function searchDates($searchArr, $selectArr=false)
-    {
-
-        $dbh = \MVC\DBFactory::getDBH();
-        if(!$dbh)
-        {
-            return FALSE;
-        }
-        //$dbh->setAttribute(PDO::ATTR_EMULATE_PREPARES, 10);
-        $where = "";
-
-    //delete empty entries
-        $searchArr = array_filter($searchArr);
-
-        if(isset($searchArr[':vorname']))
-        {
-            $where .= " k.vorname LIKE :vorname AND";
-            $searchArr[':vorname'] .= '%';
-        }
-        if(isset($searchArr[':name']))
-        {
-            $where .= " k.name LIKE :name AND";
-            $searchArr[':name'] .= '%';
-        }
-        if(isset($searchArr[':kur_name']))
-        {
-            $where .= " kr.kurName LIKE :kur_name AND";
-            $searchArr[':kur_name'] .= '%';
-        }
-        if(isset($searchArr[':lehrId']))
-        {
-            $where .= " l.lehrId = :lehrId AND";
-        }
-        if(isset($searchArr[':wochentag']))
-        {
-            $where .= " st.wochentag = :wochentag AND";
-        }
-        if(isset($searchArr[':zeit']))
-        {
-            $where .= " TIME(:zeit) BETWEEN st.anfang AND st.ende AND";
-        }
-
-        if(isset($searchArr[':showIntegra']))//showIntegra = "i"
-        {
-            unset($searchArr[':showIntegra']);
-        } else {
-            $where .= " k.kundenNummer NOT LIKE 'i%' AND";
-        }
-
-        if(isset($searchArr[':abgemeldet'])
-            //don't use 'abgemeldet' if 'Alle' is selected
-            || (isset($searchArr[':season']) && $searchArr[':season'] === '-1')
-        )
-        {
-            unset($searchArr[':abgemeldet']);
-        } else {
-            // das selektiert nur die Kunden mit akutellen Kursen.
-            $where .= " CURDATE() BETWEEN kndKurse.von AND kndKurse.bis AND";
-        }
-
-        $seasonId = null;
-
-        if (isset($searchArr[':season'])) {
-            //don't use Season ID if 'Alle' is selected
-            if($searchArr[':season'] === '-1') {
-                unset($searchArr[':season']);
-            }
-            else {
-                $where   .= " kndKurse.season_id=:season AND";
-                $seasonId = (int)$searchArr[':season'];
-            }
-
-        }
-
-        $where = substr($where, 0, -4);
-
-        $select = "";
-        if($selectArr){
-            $select = implode(",", $selectArr);
-        }
-        else{
-            $select =
-"k.*, pd.payment_id, pm.logo_file, TIMESTAMPDIFF(YEAR,k.geburtsdatum,CURDATE()) as 'alter',
-MAX(IF(CURDATE() BETWEEN kndKurse.von AND kndKurse.bis, 1, 0)) as is_active_client";
-        }
-
-        $q =
-"SELECT ".$select."
-FROM kunden as k
-LEFT JOIN kundehatkurse as kndKurse USING(kndId)
-LEFT JOIN kurse as kr USING(kurId)
-LEFT JOIN lehrer as l USING(lehrId)
-LEFT JOIN payment_data as pd USING(kndId)
-LEFT JOIN payment_methods as pm USING(payment_id)
-LEFT JOIN stundenplan as st ON (kndKurse.season_id=st.season_id AND kndKurse.kurId=st.kurId)
-";
-
-        $q .= empty($where) ? '' : " WHERE " . $where;
-        $q .= " GROUP BY k.kndId";
-        //$q .= empty($where) ? '' : " HAVING " . $where;
-        $q .= " ORDER BY LENGTH(k.kundenNummer) DESC, k.kundenNummer DESC";
-
-        $sth = $dbh->prepare($q);
-        $sth->execute($searchArr);
-        $clients = $sth->fetchAll(PDO::FETCH_ASSOC);
-        if ($selectArr || !$clients) {
-            return $clients;
-        }
-
-        $courses = (new Models\ClientsCourses())->getCoursesByClient(array_column($clients, 'kndId'), $seasonId);
-        foreach ($clients as $index => $client) {
-            $clients[$index]['courses'] = $courses[$client['kndId']] ?? [];
-        }
-        return $clients;
+        include BASIS_DIR . '/Templates/PrintArray.tmpl.php';
     }
 }

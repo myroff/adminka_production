@@ -1,0 +1,218 @@
+{% extends 'main_v2.html.twig' %}
+{% from 'Components/icons.twig' import icon %}
+{% from _self import entry, address, course, money %}
+{% set activeMenu = '/admin/kundenListe' %}
+
+{% macro entry(label, text, protocol = '') %}
+    <div>
+        <dt>{{ label }}</dt>
+        <dd>
+            {% if text is empty %}<span class="text-body-secondary">–</span>
+            {% elseif protocol %}<a href="{{ protocol }}:{{ text }}">{{ text }}</a>
+            {% else %}{{ text }}{% endif %}
+        </dd>
+    </div>
+{% endmacro %}
+
+{% macro address(street, number, postcode, city) %}
+    <div>
+        <dt>Anschrift</dt>
+        <dd>
+            {% if street or number or postcode or city %}
+                <div>{{ street }} {{ number }}</div>
+                <div>{{ postcode }} {{ city }}</div>
+            {% else %}–{% endif %}
+        </dd>
+    </div>
+{% endmacro %}
+
+{% macro money(cents) %}{{ (cents / 100)|number_format(2, ',', '.') }} €{% endmacro %}
+
+{% macro course(item, compact = false) %}
+    <article class="record-course">
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <h3 class="me-auto">{{ item.kurName|trim ?: 'Kurs ohne Namen' }}</h3>
+            {% if not compact %}
+                <span class="small text-body-secondary">{{ item.season_name }}</span>
+                <span class="sw-badge {{ item.status == 'Beendet' ? 'text-body-secondary bg-body-tertiary' }}">{{ item.status }}</span>
+            {% endif %}
+        </div>
+        <div class="text-body-secondary mt-1">{{ item.lVorname }} {{ item.lName }}</div>
+        <div class="d-flex gap-2 flex-wrap my-2">
+            {% for slot in item.slots %}
+                <span class="record-slot">{{ indxToWeekday(slot.day) }} {{ slot.time }}{% if slot.room %} · Raum {{ slot.room }}{% endif %}</span>
+            {% else %}
+                <span class="text-body-secondary">Kein Termin hinterlegt</span>
+            {% endfor %}
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap justify-content-between">
+            <span class="text-body-secondary">{{ item.von|date('d.m.Y') }} – {{ item.bis|date('d.m.Y') }}</span>
+            <span>
+                {% if item.kurPreis is not null %}
+                    {% if item.sonderPreis is not null %}Regulär {% endif %}
+                    {{ item.kurPreis|number_format(2, ',', '.') }} € {{ item.kurIsStdPreis ? 'pro Stunde' : 'pro Monat' }}
+                {% endif %}
+                {% if item.sonderPreis is not null %}
+                    <strong class="d-block">Sonderpreis {{ item.sonderPreis|number_format(2, ',', '.') }} € {{ item.khkIsStdPreis ? 'pro Stunde' : 'pro Monat' }}</strong>
+                {% endif %}
+            </span>
+        </div>
+        {% if not compact %}
+            <div class="mt-2 small text-body-secondary">
+                Alter {{ item.kurMinAlter ?? '–' }}{% if item.kurMaxAlter > item.kurMinAlter %} bis {{ item.kurMaxAlter }}{% endif %}
+                · Klasse {{ item.kurMinKlasse ?? '–' }}{% if item.kurMaxKlasse > item.kurMinKlasse %} bis {{ item.kurMaxKlasse }}{% endif %}
+            </div>
+            {% if item.kurBeschreibung %}<p class="note mt-2 mb-0">{{ item.kurBeschreibung }}</p>{% endif %}
+            {% if item.khkKomm %}<p class="note mt-2 mb-0"><strong>Kurskommentar</strong> · {{ item.khkKomm }}</p>{% endif %}
+        {% endif %}
+    </article>
+{% endmacro %}
+
+{% block styles %}
+    <link rel="stylesheet" href="{{ assets }}/css/kundenprofil.css">
+    <link rel="stylesheet" href="{{ assets }}/css/kundenakte.css">
+{% endblock %}
+
+{% block content %}
+<div id="profile" class="record" data-admin="{{ base }}/admin/" data-client="{{ client.kndId }}">
+    <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+        <a href="{{ base }}/admin/kundenListe" id="back-list">{{ icon('left') }} Kundenliste</a>
+        <a class="btn btn-surface btn-sm" href="?view=classic">Klassische Ansicht</a>
+    </div>
+    {% include 'Components/ProfilKopf.twig' with {
+        showEdit:true, tabs:{uebersicht:'Übersicht', kurse:'Kurse', zahlungen:'Zahlungen', kommentare:'Kommentare'}
+    } %}
+    <div id="saved" class="alert alert-success" role="status" hidden></div>
+    <div class="tab-content">
+        <div class="tab-pane active" id="uebersicht" role="tabpanel" aria-labelledby="tab-uebersicht">
+            <div class="record-columns">
+                <div class="record-stack">
+                    <section class="sw-panel">
+                        <h2>{{ icon('phone', 19) }} Kontakt</h2>
+                        <dl class="record-list">
+                            {{ entry('Handy', client.handy, 'tel') }}
+                            {{ entry('Telefon', client.telefon, 'tel') }}
+                            {{ entry('E-Mail', client.email, 'mailto') }}
+                            {{ address(client.strasse, client.strNr, client.plz, client.stadt) }}
+                        </dl>
+                    </section>
+                    <section class="sw-panel">
+                        <h2>{{ icon('person', 20) }} Persönliche Daten</h2>
+                        <dl class="record-list">
+                            {{ entry('Anrede', client.anrede) }}
+                            {{ entry('Vorname', client.vorname) }}
+                            {{ entry('Nachname', client.name) }}
+                            {% set birthday = client.geburtsdatum and client.geburtsdatum != '0000-00-00' ? client.geburtsdatum|date('d.m.Y') : '' %}
+                            {{ entry('Geburtsdatum', birthday and client.age is not null and client.age >= 0 ? birthday ~ ' · ' ~ client.age ~ (client.age == 1 ? ' Jahr' : ' Jahre') : birthday) }}
+                            {{ entry('Empfohlen durch', client.empfohlenDurch) }}
+                        </dl>
+                    </section>
+                </div>
+                <div class="record-stack">
+                    <section class="sw-panel">
+                        <div class="record-title">
+                            <h2>{{ icon('users', 20) }} Aktuelle Kurse <span class="sw-badge">{{ current|length }}</span></h2>
+                            <button type="button" data-show-tab="kurse">Alle Kurse {{ icon('right', 16) }}</button>
+                        </div>
+                        {% for lesson in current %}
+                            {{ course(lesson, true) }}
+                        {% else %}
+                            <p class="record-empty">{{ lessons ? 'Zurzeit keine aktiven Kurse.' : 'Noch keine Kurse zugeordnet.' }}</p>
+                        {% endfor %}
+                    </section>
+                    <section class="sw-panel">
+                        <div class="record-title">
+                            <h2>{{ icon('document', 19) }} Letzter Kommentar</h2>
+                            <button type="button" data-show-tab="kommentare">{{ comments ? 'Alle Kommentare' : 'Hinzufügen' }} {{ icon('right', 16) }}</button>
+                        </div>
+                        {% if comments %}
+                            {% set latest = comments|first %}
+                            <div class="record-preview">
+                                <small class="text-body-secondary">{{ latest.vorname }} {{ latest.name }} · {{ latest.created }}</small>
+                                <p class="note">{{ latest.comment }}</p>
+                            </div>
+                        {% else %}
+                            <p class="record-empty">Noch keine Kommentare.</p>
+                        {% endif %}
+                    </section>
+                </div>
+            </div>
+        </div>
+        <section class="tab-pane" id="kurse" role="tabpanel" aria-labelledby="tab-kurse">
+            <div class="sw-panel">
+                <h2>{{ icon('users', 20) }} Alle Kurse</h2>
+                {% for lesson in lessons %}
+                    {{ course(lesson) }}
+                {% else %}
+                    <p class="record-empty">Noch keine Kurse zugeordnet.</p>
+                {% endfor %}
+            </div>
+        </section>
+        <div class="tab-pane" id="zahlungen" role="tabpanel" aria-labelledby="tab-zahlungen">
+            <div class="record-columns">
+                <section class="sw-panel">
+                    <h2>{{ icon('bank', 19) }} Zahlungsdaten</h2>
+                    <dl class="record-list">
+                        {{ entry('Zahlungsart', client.payment) }}
+                        {{ entry('Kontoinhaber', client.kontoinhaber) }}
+                        {{ address(client.zdStrasse, client.zdHausnummer, client.zdPlz, client.zdOrt) }}
+                        {{ entry('Bank', client.bankName) }}
+                        {{ entry('IBAN', client.iban) }}
+                        {{ entry('BIC', client.bic) }}
+                    </dl>
+                </section>
+                <section class="sw-panel">
+                    <h2>{{ icon('card', 20) }} Rechnungen nach Monat</h2>
+                    {% if calendar.invalidPeriod %}
+                        <p class="alert alert-warning mx-3">Bitte die Kursdaten prüfen. Unplausible Zeiträume fehlen im Kalender.</p>
+                    {% endif %}
+                    {% if calendar.start %}
+                        <div class="record-dates">
+                            <div><small>Erste Anmeldung</small>{{ calendar.start|date('d.m.Y') }}</div>
+                            <div><small>Ende der Anmeldung</small>{{ calendar.end|date('d.m.Y') }}</div>
+                        </div>
+                    {% endif %}
+                    {% set names = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'] %}
+                    {% for year, months in calendar.years %}
+                        <details class="record-year" {{ year == calendar.expanded ? 'open' }}>
+                            <summary>{{ year }}</summary>
+                            {% for name in names %}
+                                {% set month = months[loop.index] %}
+                                {% if month.invoices %}
+                                    <details class="record-bill">
+                                        <summary>
+                                            <span>{{ name }}</span>
+                                            <strong>{{ money(month.total) }}</strong>
+                                        </summary>
+                                        {% for id, invoice in month.invoices %}
+                                            <div class="record-items">
+                                                <strong>Rechnung Nr. {{ id }}</strong>
+                                                {% for item in invoice.items %}
+                                                    <div><span>{{ item.name ?: 'Position ohne Kurs' }}</span><span>{{ money(item.cents) }}</span></div>
+                                                {% else %}
+                                                    <div>Keine Positionen</div>
+                                                {% endfor %}
+                                                <div class="fw-semibold"><span>Summe</span><span>{{ money(invoice.total) }}</span></div>
+                                                {% if invoice.comment %}<p class="note mt-2 mb-0">{{ invoice.comment }}</p>{% endif %}
+                                            </div>
+                                        {% endfor %}
+                                    </details>
+                                {% elseif month.enrolled %}
+                                    <div class="record-no-bill"><span>{{ name }}</span><span>Keine Rechnung</span></div>
+                                {% endif %}
+                            {% endfor %}
+                        </details>
+                    {% else %}
+                        <p class="record-empty">Keine Anmeldungen oder Rechnungen vorhanden.</p>
+                    {% endfor %}
+                </section>
+            </div>
+        </div>
+        {% include 'Components/ProfilKommentare.twig' %}
+    </div>
+    {% include 'Components/ProfilDialog.twig' %}
+</div>
+{% endblock %}
+{% block scripts %}
+    <script src="{{ assets }}/js/kundenprofil.js"></script>
+{% endblock %}
