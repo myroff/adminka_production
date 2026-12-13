@@ -1,0 +1,20 @@
+{% from 'Components/icons.twig' import icon %}
+<div class="list-footer">
+    <span>{{ offset + 1 }}–{{ offset + clients|length }} von {{ total }} Kunden</span>
+    <label class="d-flex align-items-center gap-2">Pro Seite
+        <select class="form-select form-select-sm w-auto" form="customer-search" name="size">
+            {% for amount in [25, 50, 100] %}<option {{ size == amount ? 'selected' }}>{{ amount }}</option>{% endfor %}
+        </select>
+    </label>
+    {% if pages > 1 %}
+        <nav aria-label="Seiten">
+            {% if page > 1 %}<a href="?{{ query|merge({page: page - 1})|url_encode }}" aria-label="Zurück">{{ icon('left') }}</a>{% endif %}
+            {% for i in 1..pages %}
+                {% if i == 1 or i == pages or (i - page)|abs <= 1 %}
+                    <a href="?{{ query|merge({page: i})|url_encode }}" {% if i == page %}aria-current="page"{% endif %}>{{ i }}</a>
+                {% elseif (i == 2 or i == pages - 1) %}<span>…</span>{% endif %}
+            {% endfor %}
+            {% if page < pages %}<a href="?{{ query|merge({page: page + 1})|url_encode }}" aria-label="Weiter">{{ icon('right') }}</a>{% endif %}
+        </nav>
+    {% endif %}
+</div>

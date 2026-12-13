@@ -1,190 +1,108 @@
-{% extends "main.html.twig" %}
+{% extends 'main_v2.html.twig' %}
+{% from 'Components/icons.twig' import icon %}
+{% from _self import field, selector %}
+{% set activeMenu = '/admin/kundenListe' %}
+
+{% macro field(key, label, required = false, type = 'text', mode = '', placeholder = '') %}
+    <div class="client-field">
+        <label class="form-label" for="{{ key }}">{{ label }}{% if required %} <span class="required-mark" aria-hidden="true">*</span>{% endif %}</label>
+        <input class="form-control" id="{{ key }}" name="{{ key }}" type="{{ type }}"
+               {% if required %}aria-required="true"{% endif %}
+               {% if mode %}inputmode="{{ mode }}"{% endif %}
+               {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}>
+    </div>
+{% endmacro %}
+
+{% macro selector(key, label, options) %}
+    <div class="client-field">
+        <label class="form-label" for="{{ key }}">{{ label }} <span class="required-mark" aria-hidden="true">*</span></label>
+        <select class="form-select" name="{{ key }}" id="{{ key }}" aria-required="true">
+            {% for value, text in options %}<option value="{{ value }}">{{ text }}</option>{% endfor %}
+        </select>
+    </div>
+{% endmacro %}
+
+{% block styles %}
+    <link rel="stylesheet" href="{{ assets }}/css/kunde-neu.css">
+{% endblock %}
+
 {% block content %}
+    <div class="client-editor">
+        <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h1 class="mb-0">{{ pageName }}</h1>
+            <a class="btn btn-surface" href="?view=classic">Klassische Ansicht</a>
+        </header>
+        <div id="meldung" class="alert" role="status" tabindex="-1" hidden></div>
 
-  <div id="meldung">
-	{{ message }}
-  </div>
+        <form class="sw-panel" method="post" id="saveNewClientForm" action="{{ base }}/admin/ajaxSaveNewKunde">
+            <section aria-labelledby="personal">
+                <h2 id="personal"><span>{{ icon('person', 19) }}</span>Kundendaten</h2>
+                <div class="field-grid personal-grid">
+                    {{ field('kundenNummer', 'Kunden-Nummer', false, 'text', '', 'Zuletzt: ' ~ maxKundenNummer) }}
+                    {{ selector('anrede', 'Anrede', anreden) }}
+                    {{ field('vorname', 'Vorname', true) }}
+                    {{ field('name', 'Name', true) }}
+                    {{ field('geburtsdatum', 'Geburtsdatum', true, 'date') }}
+                </div>
+            </section>
+            <section aria-labelledby="contact">
+                <h2 id="contact"><span>{{ icon('phone', 18) }}</span>Kontakt</h2>
+                <div class="field-grid contact-grid">
+                    {{ field('telefon', 'Telefon', false, 'text', 'tel') }}
+                    {{ field('handy', 'Handy', false, 'text', 'tel') }}
+                    {{ field('email', 'E-Mail', false, 'email') }}
+                </div>
+            </section>
+            <section aria-labelledby="address">
+                <h2 id="address"><span>{{ icon('pin', 19) }}</span>Adresse</h2>
+                <div class="field-grid address-grid">
+                    {{ field('strasse', 'Straße', true) }}
+                    {{ field('haus', 'Hausnummer', true) }}
+                    {{ field('plz', 'PLZ', false, 'text', 'numeric') }}
+                    {{ field('stadt', 'Stadt', true) }}
+                </div>
+            </section>
+            <section aria-labelledby="additional">
+                <h2 id="additional"><span>{{ icon('document', 18) }}</span>Weitere Angaben</h2>
+                <div class="field-grid extra-grid">
+                    <div class="consents">
+                        <label><input class="form-check-input" name="istFotoErlaubt" type="checkbox" value="ja" id="istFotoErlaubt"> Foto erlaubt</label>
+                        <label><input class="form-check-input" name="istDatenschutzAkzeptiert" type="checkbox" value="ja" id="istDatenschutzAkzeptiert"> Datenschutz akzeptiert</label>
+                    </div>
+                    {{ field('muttersprache', 'Muttersprache') }}
+                    {{ field('geburtsland', 'Geburtsland') }}
+                    {{ field('empfohlenId', 'Empfohlen durch', false, 'text', 'numeric', 'ID') }}
+                </div>
+            </section>
+            <section aria-labelledby="payment">
+                <h2 id="payment"><span>{{ icon('card', 20) }}</span>Zahlungsdaten</h2>
+                <div class="payment-fields">
+                    <div class="field-grid holder-grid">
+                        {{ selector('zahlenMit', 'Bezahlen mit', paymentMethods) }}
+                        {{ field('kontoinhaber', 'Kontoinhaber', false, 'text', '', 'Vorname Nachname') }}
+                    </div>
+                    <div class="field-grid address-grid">
+                        {{ field('zdStrasse', 'Straße') }}
+                        {{ field('zdHausnummer', 'Hausnummer') }}
+                        {{ field('zdPlz', 'PLZ', false, 'text', 'numeric') }}
+                        {{ field('zdOrt', 'Ort') }}
+                    </div>
+                    <div class="field-grid bank-grid">
+                        {{ field('zdBankname', 'Bankname') }}
+                        {{ field('zdIban', 'IBAN') }}
+                        {{ field('zdBic', 'BIC') }}
+                    </div>
+                </div>
+            </section>
+            <footer>
+                <span class="form-hint"><span class="required-mark">*</span> Pflichtfeld</span>
+                <a class="btn btn-surface" href="{{ base }}/admin/kundenListe">{{ icon('left') }} Kundenliste</a>
+                <button class="btn btn-primary" type="submit">{{ icon('check', 18) }} Speichern</button>
+            </footer>
+        </form>
+    </div>
+{% endblock %}
 
-  <h3>Neuen Kunden hinzufügen</h3>
-  <form method="POST" id="saveNewClientForm" action="{{constant('BASIS_URL')}}/admin/ajaxSaveNewKunde">
-	<div class="row">
-	  <div class="col s12">
-		<label for="kundenNummer">Kunden-Nummer</label>
-		<input name="kundenNummer" type="text" id="kundenNummer" placeholder="zuletzt: '{{ maxKundenNummer }}'">
-	  </div>
-	</div>
-
-	<div class="row">
-	  <div class="input-field col m3 s6">
-		{{ anredeSelector|raw }}
-	  </div>
-
-	  <div class="input-field col m3 s6">
-		<label for="vorname">Vorname</label>
-		<input name="vorname" type="text" id="vorname" value="">
-	  </div>
-
-	  <div class="input-field col m3 s6">
-		<label for="name">Name</label>
-		<input name="name" type="text" id="name">
-	  </div>
-
-	  <div class="col m3 s6">
-		<label for="geburtsdatum">Geburtsdatum (dd.mm.yyyy)</label>
-		<input id="geburtsdatum" name="geburtsdatum" type="date" >
-	  </div>
-	</div>
-
-	<div class="row">
-	  <h4>Kontakt</h4>
-	  <div class="input-field col m3 s6">
-		<label for="telefon">Telefon</label>
-		<input name="telefon" type="text" id="telefon">
-	  </div>
-	  <div class="input-field col m3 s6">
-		<label for="handy">Handy</label>
-		<input name="handy" type="text" id="handy">
-	  </div>
-	  <div class="input-field col m3 s6">
-		<label for="email">Email</label>
-		<input name="email" type="email" id="email">
-	  </div>
-	</div>
-
-	<div class="row">
-	  <h4>Adresse</h4>
-	  <div class="input-field col m3 s6">
-		<label for="strasse">Strasse</label>
-		<input name="strasse" type="text" id="strasse">
-	  </div>
-	  <div class="input-field col m3 s6">
-		<label for="haus">Hausnummer</label>
-		<input name="haus" type="text" id="haus">
-	  </div>
-	  <div class="input-field col m3 s6">
-		<label for="plz">PLZ</label>
-		<input name="plz" type="text" id="plz">
-	  </div>
-	  <div class="input-field col m3 s6">
-		<label for="stadt">Stadt</label>
-		<input name="stadt" type="text" id="stadt">
-	  </div>
-	</div>
-
-	<div class="row">
-	  <h4>Weitere Angaben</h4>
-	  <div class="input-field col m1 s6">
-		<label for="istFotoErlaubt">
-		  <input name="istFotoErlaubt" type="checkbox" value="ja" id="istFotoErlaubt">
-		  <span>ist Foto erlaubt?</span>
-		</label>
-	  </div>
-	  <div class="input-field col m2 s6">
-		<label for="istDatenschutzAkzeptiert">
-		  <input name="istDatenschutzAkzeptiert" type="checkbox" value="ja" id="istDatenschutzAkzeptiert">
-		  <span>ist Datenschutz akzeptiert?</span>
-		</label>
-	  </div>
-	  <div class="input-field col m3 s6">
-		<label for="muttersprache">Muttersprache</label>
-		<input name="muttersprache" type="text" id="muttersprache">
-	  </div>
-	  <div class="input-field col m3 s6">
-		<label for="geburtsland">Geburtsland</label>
-		<input name="geburtsland" type="text" id="geburtsland">
-	  </div>
-	  <div class="input-field col m3 s6">
-		<label for="empfohlenId">Empfohlen durch</label>
-		<input name="empfohlenId" type="text" id="empfohlenId">
-	  </div>
-	</div>
-
-	<div class="row">
-	  <h4>Zahlungsdaten</h4>
-	  <div class="input-field col m3 s12">
-		{{ zahlenMitSelector|raw }}
-	  </div>
-	  <div class="input-field col m6 s12">
-		<label for="kontoinhaber">Kontoinhaber (Vorname Nachname)</label>
-		<input name="kontoinhaber" type="text" id="kontoinhaber">
-	  </div>
-	</div>
-	<div class="row">
-
-	  <div class="input-field col m3 s6">
-		<label for="zdStrasse">Strasse</label>
-		<input name="zdStrasse" type="text" id="zdStrasse">
-	  </div>
-
-	  <div class="input-field col m3 s6">
-		<label for="zdHausnummer">Hausnummer</label>
-		<input name="zdHausnummer" type="text" id="zdHausnummer">
-	  </div>
-
-	  <div class="input-field col m3 s6">
-		<label for="zdPlz">PLZ</label>
-		<input name="zdPlz" type="text" id="zdPlz">
-	  </div>
-
-	  <div class="input-field col m3 s6">
-		<label for="zdOrt">Ort</label>
-		<input name="zdOrt" type="text" id="zdOrt">
-	  </div>
-
-	  <div class="input-field col m3 s6">
-		<label for="zdBankname">Bankname</label>
-		<input name="zdBankname" type="text" id="zdBankname">
-	  </div>
-
-	  <div class="input-field col m3 s6">
-		<label for="zdIban">IBAN</label>
-		<input name="zdIban" type="text" id="zdIban">
-	  </div>
-
-	  <div class="input-field col m3 s6">
-		<label for="zdBic">BIC</label>
-		<input name="zdBic" type="text" id="zdBic">
-	  </div>
-	</div>
-
-	<div class="row">
-	  <div class="input-field col m3 s12">
-		<input type='submit' value='Speichern' class="waves-effect waves-light btn-small">
-	  </div>
-	</div>
-  </form>
-
-  <script>
-	var meldung = $('#meldung');
-	$('#saveNewClientForm').submit(function (e){
-		e.preventDefault();
-		var postData = $(this).serializeArray();
-
-		$.ajax({
-		  url:'{{constant('BASIS_URL')}}/admin/ajaxSaveNewKunde',
-		  type:'POST',
-		  data:postData,
-		  dataType:'JSON',
-		  success:function(response){
-			  if(typeof response.fehler === 'undefined')
-			  {
-				$("form [name]").css({'background':''});
-				meldung.html(response.info);
-			  }
-			  else
-			  {
-				meldung.html(response.fehler);
-				$("form [name]").css({'background':''});
-				for(i=0; i<response.fehlerInput.length; i++)
-				{
-				  $("form [name="+response.fehlerInput[i]+"]").css({'background':'red'});
-				}
-			  }
-		  },
-		  error:function(errorThrown){
-			  meldung.html(errorThrown);
-		  }
-		});
-	});
-  </script>
+{% block scripts %}
+    <script src="{{ assets }}/js/kunde-neu.js"></script>
 {% endblock %}

@@ -1,0 +1,124 @@
+{% from 'Components/icons.twig' import icon %}
+{% from _self import seasonOptions, price %}
+{% macro seasonOptions(seasons, season) %}
+    {% for item in seasons %}
+        <option value="{{ item.season_id }}" {{ item.season_id == season ? 'selected' }}>
+            {{ item.season_name }} · {{ item.date_start|date('d.m.Y') }} – {{ item.date_end|date('d.m.Y') }}
+        </option>
+    {% endfor %}
+{% endmacro %}
+{% macro price(value, hourly) %}
+    <div class="d-flex gap-2">
+        <label class="flex-fill">Preis (€)<input name="sonderPreis" inputmode="decimal" class="form-control" value="{{ value }}" required></label>
+        <label class="flex-fill">Abrechnung
+            <select class="form-select" name="khkIsStdPreis">
+                <option value="proMonat">pro Monat</option>
+                <option value="proStunde" {{ hourly ? 'selected' }}>pro Stunde</option>
+            </select>
+        </label>
+    </div>
+{% endmacro %}
+<section class="tab-pane" id="kurse" role="tabpanel" aria-labelledby="tab-kurse">
+    <div class="d-flex align-items-center gap-2 flex-wrap mb-3">
+        <label for="course-season">Saison</label>
+        <select class="form-select me-auto" name="s_season" id="course-season">
+            <option value="">Alle Saisons</option>
+            {{ seasonOptions(seasons, season) }}
+        </select>
+        <button type="button" class="btn btn-primary" data-edit="Kurs hinzufügen" data-action="ajaxAddKursToKunde" data-picker>{{ icon('plus') }} Kurs hinzufügen</button>
+        <template>
+            <div class="row g-2">
+                <label class="col-6">Von<input type="date" name="von" class="form-control" required></label>
+                <label class="col-6">Bis<input type="date" name="bis" class="form-control" required></label>
+            </div>
+            <label class="my-2"><input type="checkbox" class="form-check-input" name="isSonderPreisSet" value="1"> Sonderpreis</label>
+            <fieldset disabled hidden>{{ price('', false) }}</fieldset>
+            <label class="d-block mt-2">Kommentar<textarea name="khkKomm" class="form-control" rows="2"></textarea></label>
+        </template>
+    </div>
+    <template id="course-picker">
+        <div class="row g-2 mb-2">
+            <label class="col-sm-6">Saison
+                <select class="form-select" name="search_season" required>{{ seasonOptions(seasons, season) }}</select>
+            </label>
+            <label class="col-sm-6">Kursname<input type="search" class="form-control" name="kurName"></label>
+            <label class="col-6">Wochentag
+                <select class="form-select" name="wochentag">
+                    <option value="">Alle</option>
+                    {% for day in ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'] %}
+                        <option value="{{ loop.index }}">{{ day }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label class="col-3">Alter<input inputmode="numeric" name="kurAlter" class="form-control"></label>
+            <label class="col-3">Klasse<input inputmode="numeric" name="kurKlasse" class="form-control"></label>
+        </div>
+        <div id="course-options" class="list-group mb-3" role="group" aria-label="Kurs auswählen"></div>
+    </template>
+    {% for lesson in lessons %}
+        <article class="sw-panel mb-3 p-3 lesson">
+            <div class="d-flex gap-2 flex-wrap align-items-center">
+                <div class="me-auto">
+                    <span class="sw-badge">{{ lesson.season_name }}</span>
+                    <h3 class="h5 mt-2 mb-1">{{ lesson.kurName }}</h3>
+                    <span>{{ lesson.vorname }} {{ lesson.name }} · {{ printSqlTermin(lesson.termin) }}</span>
+                </div>
+                <button class="btn btn-surface btn-sm" data-edit="Kurs wechseln" data-action="ajaxChangeKursReallyDo" data-picker>Wechseln</button>
+                <template>
+                    <input type="hidden" name="oldKurId" value="{{ lesson.kurId }}">
+                    <input type="hidden" name="oldSeasonId" value="{{ lesson.season_id }}">
+                    <input type="hidden" name="eintrId" value="{{ lesson.eintrId }}">
+                    <p class="mb-0">Bisheriger Kurs · {{ lesson.kurName }} ({{ lesson.season_name }})</p>
+                </template>
+                <button class="btn btn-sm text-danger-emphasis" data-edit="Kurs entfernen?" data-action="ajaxKursVomKundeEntfernen" data-danger="Entfernen">Entfernen</button>
+                <template><input type="hidden" name="eintrId" value="{{ lesson.eintrId }}">{{ lesson.kurName }} · {{ lesson.season_name }}</template>
+            </div>
+            <div class="lesson-data my-3 py-2 border-top border-bottom">
+                {% for key, label in {von:'Von', bis:'Bis'} %}
+                    {% set dateValue = attribute(lesson, key)|date('d.m.Y') %}
+                    <div><small>{{ label }}</small>
+                        <button data-edit="{{ lesson.kurName }} · {{ label }}" data-action="ajaxUpdateKursToKunde">{{ dateValue }} {{ icon('edit', 14) }}</button>
+                        <template>
+                            <input type="hidden" name="eintrId" value="{{ lesson.eintrId }}">
+                            <input type="hidden" name="kurId" value="{{ lesson.kurId }}">
+                            <input type="hidden" name="typeVal" value="{{ key }}">
+                            <input name="dateVal" aria-label="{{ label }}" class="form-control" value="{{ dateValue }}">
+                            <div class="form-text">Format TT.MM.JJJJ</div>
+                        </template>
+                    </div>
+                {% endfor %}
+                <div><small>Preis</small>{{ lesson.kurPreis }} € {{ lesson.kurIsStdPreis ? 'pro Stunde' : 'pro Monat' }}</div>
+                <div><small>Sonderpreis</small>
+                    <button data-edit="{{ lesson.kurName }} · Sonderpreis" data-action="ajaxEditSonderPreis">
+                        {% if lesson.sonderPreis is not null %}{{ lesson.sonderPreis }} € {{ lesson.khkIsStdPreis ? 'pro Stunde' : 'pro Monat' }}{% else %}Festlegen{% endif %} {{ icon('edit', 14) }}
+                    </button>
+                    <template>
+                        <input type="hidden" name="eintrId" value="{{ lesson.eintrId }}">{{ price(lesson.sonderPreis, lesson.khkIsStdPreis) }}
+                    </template>
+                    {% if lesson.sonderPreis is not null %}
+                        <button class="text-danger-emphasis ms-1" data-edit="Sonderpreis löschen?" data-action="ajaxDeleteSonderPreis" data-danger="Löschen">Löschen</button>
+                        <template><input type="hidden" name="eintrId" value="{{ lesson.eintrId }}">{{ lesson.kurName }} · {{ lesson.sonderPreis }} €</template>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 align-items-start">
+                <span class="me-auto note">{{ lesson.khkKomm }}</span>
+                <button class="btn btn-surface btn-sm" data-edit="{{ lesson.kurName }} · Kommentar" data-action="ajaxUpdateKhkKomm">
+                    {{ icon('edit') }} Kommentar {{ lesson.khkKomm ? 'bearbeiten' : 'hinzufügen' }}
+                </button>
+                <template>
+                    <input type="hidden" name="eintrId" value="{{ lesson.eintrId }}">
+                    <textarea name="khkKomm" class="form-control" rows="4" aria-label="Kurskommentar">{{ lesson.khkKomm }}</textarea>
+                </template>
+            </div>
+            <details class="mt-2 text-body-secondary small">
+                <summary>Beschreibung, Alter und Klassen</summary>
+                <p class="my-1">{{ lesson.kurBeschreibung }}</p>
+                Alter {{ lesson.kurMinAlter }}{% if lesson.kurMinAlter < lesson.kurMaxAlter %} bis {{ lesson.kurMaxAlter }}{% endif %}
+                · Klasse {{ lesson.kurMinKlasse }}{% if lesson.kurMinKlasse < lesson.kurMaxKlasse %} bis {{ lesson.kurMaxKlasse }}{% endif %}
+            </details>
+        </article>
+    {% else %}
+        <div class="sw-panel text-body-secondary text-center p-4">Keine Kurse für die gewählte Saison.</div>
+    {% endfor %}
+</section>

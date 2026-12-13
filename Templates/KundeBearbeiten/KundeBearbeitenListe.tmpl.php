@@ -1,144 +1,70 @@
+<?php
+$escape = static function ($value) {
+    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+};
+$fields = ['vorname' => 'Vorname', 'name' => 'Name', 'q' => 'Name oder Kundennummer', 'plz' => 'PLZ', 'stadt' => 'Stadt'];
+$columns = [
+    'kundenNummer' => 'Knd.-Nr.', 'anrede' => 'Anrede', 'vorname' => 'Vorname', 'name' => 'Name',
+    'geburtsdatum' => 'Geburtsdatum', 'strasse' => 'Strasse', 'strNr' => 'Haus', 'plz' => 'PLZ',
+    'stadt' => 'Stadt', 'telefon' => 'Telefon', 'handy' => 'Handy', 'email' => 'Email',
+];
+?>
 <!DOCTYPE html>
-<html>
-	<head>
-		<title>SWIFF: Kunden bearbeiten Liste.</title>
-		<meta http-equiv="content-type" content="text/html; charset=UTF-8" />
-
-		<link rel="stylesheet" href="<?=BASIS_URL?>/Public/css/style.css" type="text/css" media="screen" />
-
-		<script src="<?=BASIS_URL?>/Public/js/jquery-2.1.1.min.js"></script>
-
-	</head>
-	<body>
-		<div id="horizontalMenu">
-			<?php
-
-			TemplateTools\Menu::adminMenu();
-			?>
-		</div>
-		<!-- START OF CONTENT -->
-		<div id="mainContent">
-			<div id="meldung">
-				<?php
-				if(isset($meldung))
-				{
-					echo $meldung;
-				}
-				?>
-			</div>
-			<div id="searchPanel">
-				<form method="POST">
-					<table>
-						<tr>
-							<th>
-								Vorname
-							</th>
-							<th>
-								Name
-							</th>
-							<td rowspan="2">
-								<input class="search" type='submit' value='' ">
-							</td>
-						</tr>
-						<tr>
-							<td>
-								<input name="vorname" type="text" value="<?=$sArr[':vorname']?>" />
-							</td>
-							<td>
-								<input name="name" type="text" value="<?=$sArr[':name']?>" />
-							</td>
-						</tr>
-					</table>
-				</form>
-			</div>
-
-			<div id="resultsDiv">
-				<table id="kundenResTbl">
-					<tr>
-						<th>
-							Bearbeiten
-						</th>
-						<th>
-							Knd.-Nr.
-						</th>
-						<th>
-							Anrede
-						</th>
-						<th>
-							Vorname
-						</th>
-						<th>
-							Name
-						</th>
-						<th>
-							Geburtsdatum
-						</th>
-						<th>
-							Strasse
-						</th>
-						<th>
-							Haus
-						</th>
-						<th>
-							PLZ
-						</th>
-						<th>
-							Stadt
-						</th>
-						<th>
-							Telefon
-						</th>
-						<th>
-							Handy
-						</th>
-						<th>
-							Email
-						</th>
-					</tr>
-				<?php
-				if(empty($res))
-				{
-				?>
-					<tr>
-						<td colspan="12">Nach Ihrer Anfrage wurden keine Daten gefunden.</td>
-					</tr>
-				<?php
-				}
-				else
-				{
-					foreach ($res as $r)
-					{
-						echo "<tr>";
-						echo "<td><a href='".BASIS_URL."/admin/kundeBearbeitenById/".$r['kndId']."' />Bearbeiten</a></td>";
-						echo "<td>".$r['kundenNummer']."</td>";
-						echo "<td>".$r['anrede']."</td>";
-						echo "<td>".$r['vorname']."</td>";
-						echo "<td>".$r['name']."</td>";
-						echo "<td>".$r['geburtsdatum']."</td>";
-						echo "<td>".$r['strasse']."</td>";
-						echo "<td>".$r['strNr']."</td>";
-						echo "<td>".$r['plz']."</td>";
-						echo "<td>".$r['stadt']."</td>";
-						echo "<td>".$r['telefon']."</td>";
-						echo "<td>".$r['handy']."</td>";
-						echo "<td>".$r['email']."</td>";
-
-						echo "</tr>";
-					}
-				}
-				?>
-				</table>
-			</div>
-		</div>
-		<!-- END OF CONTENT -->
-
-		<!--JavaScript -->
-		<script>
-			var meldung = $('#meldung');
-			//$("form [name=vorname]").css({'background':'red'});
-			//$('form').attr("name", "plz").css({'background':'red'});
-
-
-		</script>
-	</body>
+<html lang="de">
+<head>
+    <title>SWIFF: Kunden bearbeiten</title>
+    <meta charset="utf-8">
+    <link rel="stylesheet" href="<?= PUBLIC_URL ?>/css/style.css" media="screen">
+    <style>
+        #horizontalMenu { position: sticky; display: flow-root; }
+        #mainContent { margin-top: 20px; }
+        #searchPanel form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-block: 15px; }
+        #resultsDiv { overflow-x: auto; }
+        #kundenResTbl { white-space: nowrap; }
+    </style>
+</head>
+<body>
+    <div id="horizontalMenu"><?php \TemplateTools\Menu::adminMenu(); ?></div>
+    <div id="mainContent">
+        <div id="searchPanel">
+            <a href="?<?= $escape($switchQuery) ?>" style="float:right">Neue Ansicht</a>
+            <strong>Kunden bearbeiten · Klassische Ansicht (<?= $total ?>)</strong>
+            <form method="get" action="<?= BASIS_URL ?>/admin/kundenBearbeitenListe">
+                <input type="hidden" name="view" value="classic">
+                <input type="hidden" name="sort" value="<?= $escape($filters['sort']) ?>">
+                <input type="hidden" name="size" value="<?= $size ?>">
+                <?php foreach ($fields as $key => $label): ?>
+                    <label><?= $label ?><br>
+                        <input type="text" name="<?= $key ?>" value="<?= $escape($filters[$key] ?? '') ?>">
+                    </label>
+                <?php endforeach; ?>
+                <button type="submit">Suchen</button>
+                <a href="<?= BASIS_URL ?>/admin/kundenBearbeitenListe">Zurücksetzen</a>
+            </form>
+        </div>
+        <div id="resultsDiv">
+            <table id="kundenResTbl">
+                <thead>
+                    <tr>
+                        <th>Bearbeiten</th>
+                        <?php foreach ($columns as $label): ?><th><?= $label ?></th><?php endforeach; ?>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($clients as $client): ?>
+                        <tr>
+                            <td><a href="<?= BASIS_URL ?>/admin/kundeBearbeitenById/<?= (int) $client['kndId'] ?>">Bearbeiten</a></td>
+                            <?php foreach ($columns as $key => $label): ?>
+                                <td><?= $escape($client[$key]) ?></td>
+                            <?php endforeach; ?>
+                        </tr>
+                    <?php endforeach; ?>
+                    <?php if (!$clients): ?>
+                        <tr><td colspan="13">Nach Ihrer Anfrage wurden keine Daten gefunden.</td></tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</body>
 </html>

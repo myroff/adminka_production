@@ -1,0 +1,71 @@
+{% from 'Components/icons.twig' import icon %}
+{% set base = constant('BASIS_URL') %}
+{% set assets = constant('PUBLIC_URL') %}
+<!doctype html>
+<html lang="de" data-bs-theme="light">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SWIFF · {{ pageName }}</title>
+    <script src="{{ assets }}/js/theme.js"></script>
+    <link rel="stylesheet" href="{{ assets }}/bootstrap-5.3.9/bootstrap.min.css">
+    <link rel="stylesheet" href="{{ assets }}/css/swiff.css">
+    {% block styles %}{% endblock %}
+</head>
+<body>
+<nav class="navbar navbar-expand-lg sw-nav" aria-label="Hauptmenü">
+    <div class="container-fluid sw-container">
+        <a class="navbar-brand" href="{{ base }}/admin/kundenListe">{{ icon('waves', 26) }} SWIFF</a>
+        <div class="order-lg-last ms-auto d-flex align-items-center gap-2">
+            <label class="theme-switch" title="Dunkles Design">
+                {{ icon('sun') }}
+                <input type="checkbox" role="switch" id="theme-switch" aria-label="Dunkles Design">
+                {{ icon('moon') }}
+            </label>
+            <a class="nav-action" href="{{ base }}/admin/logout" aria-label="Abmelden" title="Abmelden">{{ icon('logout', 20) }}</a>
+            <button type="button" class="nav-action d-lg-none" data-bs-toggle="collapse" data-bs-target="#navigation"
+                    aria-expanded="false" aria-controls="navigation" aria-label="Menü">{{ icon('menu', 22) }}</button>
+        </div>
+        <div class="collapse navbar-collapse" id="navigation">
+            <ul class="navbar-nav">
+                {% set menu = adminMenuItems() %}
+                {% set extra = menu|filter(item => item.link in ['/admin/users', '/admin/warteliste', '/admin/payments']) %}
+                {% for item in menu|filter(item => item not in extra) %}
+                    <li class="nav-item d-flex align-items-center flex-wrap {{ item.linksList ? 'dropdown' }} {{ activeMenu == item.link ? 'current' }}">
+                        <a class="nav-link" href="{{ base ~ item.link }}" {% if activeMenu == item.link %}aria-current="page"{% endif %}>
+                            {% if item.link == '/admin/kundenListe' %}{{ icon('users') }}{% endif %}
+                            {{ item.title }}
+                        </a>
+                        {% if item.linksList %}
+                            <button class="nav-link dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown"
+                                    aria-expanded="false" aria-label="{{ item.title }} – Untermenü"></button>
+                            <ul class="dropdown-menu">
+                                {% for child in item.linksList %}
+                                    <li><a class="dropdown-item" href="{{ base ~ child.link }}">{{ child.title }}</a></li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+                    </li>
+                {% endfor %}
+                {% if extra %}
+                    <li class="nav-item dropdown d-flex align-items-center flex-wrap">
+                        <button class="nav-link dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Mehr</button>
+                        <ul class="dropdown-menu dropdown-menu-lg-end">
+                            {% for item in extra %}
+                                <li><a class="dropdown-item" href="{{ base ~ item.link }}">{{ item.title }}</a></li>
+                            {% endfor %}
+                        </ul>
+                    </li>
+                {% endif %}
+            </ul>
+        </div>
+    </div>
+</nav>
+<main class="container-fluid sw-container py-4">
+    {% if systemMessage is not empty %}<div class="alert alert-info" role="status">{{ systemMessage }}</div>{% endif %}
+    {% block content %}{% endblock %}
+</main>
+<script src="{{ assets }}/bootstrap-5.3.9/bootstrap.bundle.min.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

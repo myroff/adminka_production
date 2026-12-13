@@ -1,0 +1,28 @@
+{% macro icon(name, size = 17) %}
+    {% set paths = {
+        waves: 'M2 6q2.5 3 5 0t5 0 5 0 5 0M2 12q2.5 3 5 0t5 0 5 0 5 0M2 18q2.5 3 5 0t5 0 5 0 5 0',
+        sun: 'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0Z',
+        moon: 'M20.5 14A9 9 0 0 1 10 3.5a9 9 0 1 0 10.5 10.5Z',
+        logout: 'M10 3H4v18h6M9 12h12m-5-5 5 5-5 5',
+        menu: 'M3 5h18M3 12h18M3 19h18',
+        users: 'M14 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM16 3a4 4 0 0 1 0 8m1 3q5 1 5 7',
+        print: 'M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h1',
+        plus: 'M5 12h14M12 5v14',
+        search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6',
+        filter: 'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
+        left: 'm15 6-6 6 6 6', right: 'm9 6 6 6-6 6',
+        sort: 'M8 4v16m-4-4 4 4 4-4M16 20V4m-4 4 4-4 4 4',
+        bank: 'M2 9h20L12 3 2 9Zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20',
+        cash: 'M2 5h20v14H2zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM5 12h.2M19 12h-.2',
+        card: 'M2 5h20v14H2zM2 10h20M6 15h3',
+        person: 'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1',
+        phone: 'M7 3H4Q2 3 3 7q3 11 14 14 4 1 4-1v-4l-5-2-2 2a16 16 0 0 1-6-6l2-2-2-5Z',
+        pin: 'M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
+        document: 'M5 2h10l4 4v16H5ZM14 2v5h5M9 12h6m-6 4h6',
+        check: 'm4 12 5 5L20 6',
+        edit: 'M15 5l4 4M4 20l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15z',
+        noPhoto: 'M2 2l20 20M9 5l1-2h5l2 4h5v10M5 7H2v13h16M9 10a4 4 0 0 0 5 6'
+    } %}
+    <svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ paths[name] }}"/></svg>
+{% endmacro %}

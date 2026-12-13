@@ -1,0 +1,127 @@
+{% extends 'main_v2.html.twig' %}
+{% from 'Components/icons.twig' import icon %}
+{% from _self import field %}
+{% set activeMenu = '/admin/kundenListe' %}
+
+{% macro field(key, label, value, options = {}, bank = false, hint = '', referral = '') %}
+    {% from 'Components/icons.twig' import icon %}
+    {% set prefix = bank ? 'updateBankDates_Form_' : 'updateItemTable_Form_' %}
+    {% set display = key == 'empfohlenId' ? referral : (options ? options[value] : value) %}
+    <div>
+        <button type="button" class="profile-field" data-edit="{{ label }}" data-action="{{ bank ? 'ajaxBankDatesUpdate' : 'profile' }}">
+            <span class="text-body-secondary">{{ label }}</span>
+            <strong class="{{ display is empty ? 'text-body-tertiary' }}">{{ display is empty ? '–' : display }}</strong>
+            {{ icon('edit', 15) }}<span class="visually-hidden">bearbeiten</span>
+        </button>
+        <template>
+            <input type="hidden" name="{{ prefix }}Name" value="{{ key }}">
+            {% if not bank %}<input type="hidden" name="profileUpdate" value="1">{% endif %}
+            {% if options %}
+                <select class="form-select" name="{{ prefix }}Value" aria-label="{{ label }}" required>
+                    {% if value is null or value is same as('') %}<option value="" selected disabled>Bitte wählen</option>{% endif %}
+                    {% for code, text in options %}
+                        <option value="{{ code }}" {{ (value ~ '') == (code ~ '') ? 'selected' }}>{{ text }}</option>
+                    {% endfor %}
+                </select>
+            {% elseif key == 'empfohlenId' %}
+                <div class="row g-2">
+                    <label class="col-sm-6">Vorname<input type="search" class="form-control" name="vorname"></label>
+                    <label class="col-sm-6">Nachname<input type="search" class="form-control" name="name"></label>
+                    <label class="col-12">Kundennummer oder Suchbegriff<input type="search" class="form-control" name="q"></label>
+                </div>
+                <div id="referral-results" class="list-group my-2"></div>
+                <div class="d-flex gap-2 align-items-center justify-content-between">
+                    <span id="referral-name">{{ referral ?: 'Keine Empfehlung' }}</span>
+                    <button class="btn btn-surface btn-sm" type="button" id="clear-referral">Entfernen</button>
+                </div>
+                <input type="hidden" name="{{ prefix }}Value" value="{{ value }}">
+            {% else %}
+                <input class="form-control" aria-label="{{ label }}" name="{{ prefix }}Value" value="{{ value }}"
+                       type="{{ key in ['Telefon', 'Handy'] ? 'tel' : (key == 'Email' ? 'email' : 'text') }}"
+                       {% if key in ['PLZ','plz'] %}inputmode="numeric"{% endif %}>
+            {% endif %}
+            {% if hint %}<div class="form-text">{{ hint }}</div>{% endif %}
+        </template>
+    </div>
+{% endmacro %}
+
+{% block styles %}
+    <link rel="stylesheet" href="{{ assets }}/css/kundenprofil.css">
+{% endblock %}
+
+{% block content %}
+<div id="profile" data-admin="{{ base }}/admin/" data-client="{{ client.kndId }}">
+    <div class="d-flex align-items-center justify-content-between mb-3">
+        <a href="{{ base }}/admin/kundenBearbeitenListe" id="back-list">{{ icon('left') }} Kunden bearbeiten</a>
+        <a class="btn btn-surface btn-sm" href="?view=classic">Klassische Ansicht</a>
+    </div>
+    {% include 'Components/ProfilKopf.twig' with {tabs:{stammdaten:'Stammdaten', zahlung:'Zahlungsdaten', kurse:'Kurse', kommentare:'Kommentare'}} %}
+    <div id="saved" class="alert alert-success" role="status" hidden></div>
+    <div class="tab-content">
+        <div class="tab-pane active" id="stammdaten" role="tabpanel" aria-labelledby="tab-stammdaten">
+            <div class="profile-grid">
+                <section class="sw-panel">
+                    <h2>{{ icon('person', 20) }} Persönliche Daten</h2>
+                    {{ field('Kunden-Nummer', 'Kundennummer', client.kundenNummer, {}, false, 'Höchste Kundennummer · ' ~ maxKundenNummer) }}
+                    {{ field('Anrede', 'Anrede', client.anrede, {Frau:'Frau', Herr:'Herr'}) }}
+                    {{ field('Vorname', 'Vorname', client.vorname) }}
+                    {{ field('Name', 'Nachname', client.name) }}
+                    {{ field('Geburtsdatum', 'Geburtsdatum', client.geburtsdatum, {}, false, 'Format TT.MM.JJJJ') }}
+                    <h2>{{ icon('document', 19) }} Herkunft und Sprache</h2>
+                    {{ field('Geburtsland', 'Geburtsland', client.geburtsland) }}
+                    {{ field('Muttersprache', 'Muttersprache', client.muttersprache) }}
+                </section>
+                <section class="sw-panel">
+                    <h2>{{ icon('phone', 19) }} Kontakt</h2>
+                    {{ field('Telefon', 'Telefon', client.telefon) }}
+                    {{ field('Handy', 'Handy', client.handy) }}
+                    {{ field('Email', 'E-Mail', client.email) }}
+                    <h2>{{ icon('pin', 19) }} Anschrift</h2>
+                    {{ field('Strasse', 'Straße', client.strasse) }}
+                    {{ field('Haus', 'Hausnummer', client.strNr) }}
+                    {{ field('PLZ', 'PLZ', client.plz) }}
+                    {{ field('Stadt', 'Stadt', client.stadt) }}
+                </section>
+                <section class="sw-panel profile-consent">
+                    <h2>{{ icon('check', 19) }} Einwilligungen &amp; Empfehlung</h2>
+                    {% set yesNo = {ja:'Ja', nein:'Nein'} %}
+                    {{ field('istFotoErlaubt', 'Fotos erlaubt', client.istFotoErlaubt ? 'ja' : 'nein', yesNo) }}
+                    {{ field('istDatenschutzAkzeptiert', 'Datenschutz akzeptiert', client.istDatenschutzAkzeptiert ? 'ja' : 'nein', yesNo) }}
+                    {{ field('empfohlenId', 'Empfohlen durch', client.empfohlenId, {}, false, '', client.empfohlenDurch) }}
+                </section>
+            </div>
+        </div>
+        <div class="tab-pane" id="zahlung" role="tabpanel" aria-labelledby="tab-zahlung">
+            <div class="profile-grid">
+                <section class="sw-panel">
+                    <h2>{{ icon('bank', 20) }} Bankverbindung</h2>
+                    {{ field('payment_id', 'Zahlungsart', client.payment_id, paymentMethods, true) }}
+                    {{ field('kontoinhaber', 'Kontoinhaber', client.kontoinhaber, {}, true) }}
+                    {{ field('bank', 'Bank', client.bankName, {}, true) }}
+                    {{ field('iban', 'IBAN', client.iban, {}, true) }}
+                    {{ field('bic', 'BIC', client.bic, {}, true) }}
+                </section>
+                <section class="sw-panel">
+                    <h2>{{ icon('pin', 20) }} Anschrift des Kontoinhabers</h2>
+                    {{ field('strasse', 'Straße', client.zdStrasse, {}, true) }}
+                    {{ field('hausnummer', 'Hausnummer', client.zdHausnummer, {}, true) }}
+                    {{ field('plz', 'PLZ', client.zdPlz, {}, true) }}
+                    {{ field('ort', 'Ort', client.zdOrt, {}, true) }}
+                </section>
+            </div>
+        </div>
+        {% include 'KundeBearbeiten/ProfilKurse.twig' %}
+        {% include 'Components/ProfilKommentare.twig' %}
+    </div>
+    <footer class="d-flex align-items-center justify-content-between gap-2 flex-wrap mt-3">
+        <small class="text-body-secondary">Erstellt am {{ client.erstelltAm|date('d.m.Y · H:i') }}{% if client.mitarbeiter %} von {{ client.mitarbeiter }}{% endif %}</small>
+        <button class="btn btn-sm text-danger-emphasis" data-edit="Kunden löschen?" data-action="ajaxDeleteKunde" data-danger="Kunden löschen">Kunden löschen</button>
+        <template><p><strong>{{ client.vorname }} {{ client.name }} · Nr. {{ client.kundenNummer }}</strong> wirklich löschen? Dieser Schritt kann nicht rückgängig gemacht werden.</p></template>
+    </footer>
+    {% include 'Components/ProfilDialog.twig' %}
+
+</div>
+{% endblock %}
+{% block scripts %}
+    <script src="{{ assets }}/js/kundenprofil.js"></script>
+{% endblock %}

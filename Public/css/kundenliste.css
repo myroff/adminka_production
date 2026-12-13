@@ -1,0 +1,123 @@
+.search-bar { display: grid; grid-template-columns: minmax(0, 1fr) 13rem auto; gap: .75rem; }
+.quick-search { position: relative; }
+.quick-search svg { position: absolute; left: .85rem; top: 50%; transform: translateY(-50%); color: var(--bs-secondary-color); }
+.quick-search input { padding-left: 2.55rem; }
+#filters { font-size: .85rem; }
+#filters label, #print-form label { cursor: pointer; }
+#filter-count:empty { display: none; }
+#customer-results[aria-busy="true"] { opacity: .6; pointer-events: none; }
+.customer-table {
+    table-layout: fixed;
+    --bs-table-hover-bg: var(--bs-tertiary-bg);
+    --bs-table-hover-color: var(--bs-body-color);
+    font-size: .875rem;
+}
+.customer-table th {
+    background: var(--bs-tertiary-bg);
+    color: var(--bs-secondary-color);
+    border-top: 1px solid var(--bs-border-color);
+    font-size: .8rem;
+    font-weight: 600;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+.customer-table th:nth-child(1) { width: 27%; }
+.customer-table th:nth-child(2) { width: 22%; }
+.customer-table th:nth-child(4) { width: 14%; }
+.customer-table th:last-child { width: 9.5rem; }
+.customer-table :is(td, th) { padding: .7rem .75rem; overflow-wrap: anywhere; }
+.customer-table td { padding-block: .9rem; }
+.customer-table :is(td, th):first-child { padding-left: 1.25rem; }
+.customer-table :is(td, th):last-child { padding-right: 1.25rem; }
+.customer-table a:not(.btn) { color: inherit; }
+.customer-table a:not(.btn):hover { color: var(--sw-accent); }
+.customer-table small, #client-panel small {
+    color: var(--bs-secondary-color);
+    display: block;
+    font-size: .8rem;
+    margin-top: .15rem;
+    font-weight: 400;
+}
+.open-customer { display: inline-block; padding: 0; border: 0; background: none; text-align: left; color: inherit; }
+.open-customer:hover, .pay { color: var(--sw-accent); }
+.pay { font-size: .8125rem; min-height: 33px; padding-inline: .7rem; }
+.chevron { color: var(--bs-secondary-color); padding-left: .35rem; min-height: 33px; }
+.customer-id { display: flex; align-items: center; gap: .75rem; }
+.customer-name { display: block; font-size: .93rem; font-weight: 620; }
+.payment-logo {
+    grid-template: 100% / 100%;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.45rem;
+    height: 2.45rem;
+    background: #fff;
+    border: 1px solid var(--bs-border-color);
+    color: #006f69;
+    font-weight: 700;
+    font-size: .8rem;
+}
+.payment-logo img {
+    width: 86%;
+    height: 86%;
+    min-width: 0;
+    min-height: 0;
+    object-fit: contain;
+}
+.integra { background: #f3eaff; color: #724594; }
+.customer-flags { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .15rem; color: var(--bs-secondary-color); font-size: .79rem; }
+.flag { padding: .1rem .38rem; border-radius: .35rem; font-size: .73rem; font-weight: 550; }
+.warn { background: #fff1dd; color: #904300; }
+.inactive { background: #ffe3e5; color: #92273d; }
+[data-bs-theme="dark"] .warn { background: #473524; color: #ffd59e; }
+[data-bs-theme="dark"] .integra { background: #423453; color: #e2c6fc; }
+[data-bs-theme="dark"] .inactive { background: #512533; color: #ffc0ca; }
+.course-col .sw-badge { padding: .05rem .3rem; font-size: .72rem; white-space: nowrap; }
+.list-footer, .list-footer nav { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; }
+.list-footer { color: var(--bs-secondary-color); padding: .85rem 1.25rem; font-size: .85rem; }
+.list-footer label { margin-left: auto; }
+.list-footer nav { gap: .2rem; }
+.list-footer nav a { display: grid; place-items: center; color: inherit; min-width: 2rem; height: 2rem; border-radius: .45rem; }
+.list-footer nav :is(a:hover, [aria-current]) { background: var(--sw-tint); color: var(--sw-accent); text-decoration: none; font-weight: 600; }
+#client-panel { --bs-offcanvas-width: 430px; --bs-offcanvas-padding-x: 1.5rem; overflow-wrap: anywhere; }
+#client-panel section { margin-top: 1.2rem; border-top: 1px solid var(--bs-border-color); padding-top: 1rem; }
+#client-panel h3 { font-size: .82rem; font-weight: 600; color: var(--bs-secondary-color); }
+#client-panel .pay { min-height: 39px; }
+@media (min-width: 992px) and (max-width: 1099.98px) {
+    .customer-table :is(th,td) { padding-inline: .45rem; }
+    .customer-table th:nth-child(2) { width: 20%; }
+    .customer-table th:nth-child(4) { width: 15%; }
+    .customer-table th:last-child { width: 9rem; }
+}
+@media (max-width: 991.98px) {
+    .customer-table :is(th,td) { padding-inline: .5rem; }
+    .customer-table .payment-col { display: none; }
+    .customer-table th:nth-child(1) { width: 32%; }
+    .customer-table th:nth-child(2) { width: 24%; }
+}
+@media (max-width: 849.98px) {
+    .customer-table .contact-col { display: none; }
+    .customer-table th:nth-child(1) { width: 42%; }
+    .customer-table th:nth-child(2) { width: auto; }
+}
+@media (max-width: 639.98px) {
+    .search-bar { grid-template-columns: minmax(0, 1fr) auto; gap: .6rem; }
+    .quick-search { grid-column: span 2; }
+    .search-bar .form-select { padding-left: .5rem; padding-right: 1.5rem; background-position: right .35rem center; }
+    .customer-table, .customer-table tbody { display: block; }
+    .customer-table thead, .customer-table .chevron { display: none; }
+    .customer-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 1rem .8rem; gap: .45rem; border-top: 1px solid var(--bs-border-color); }
+    .customer-table tr td:is(:first-child, :last-child, .course-col) { padding: 0; border: 0; background: none; box-shadow: none; }
+    .customer-table td:last-child { grid-column: 2; grid-row: 1; }
+    .customer-table td.course-col { grid-column: span 2; padding-left: 3rem; }
+    .customer-id { gap: .6rem; }
+    .list-footer { border-top: 1px solid var(--bs-border-color); padding: .8rem; justify-content: center; }
+    .pay { padding-inline: .5rem; }
+}
+@media (max-width: 385px) {
+    .customer-table .payment-logo { width: 2rem; height: 2rem; font-size: .7rem; }
+    .customer-table td.course-col { padding-left: 2.6rem; }
+    .search-bar .form-select { font-size: .82rem; }
+}

@@ -1,11 +1,5 @@
 <?php
-require_once BASIS_DIR.'/BLogic/Kurse/KursSelector.php';
-use Kurse\KursSelector as KurSel;
-require_once BASIS_DIR.'/Tools/Filter.php';
 use Tools\Filter as Fltr;
-require_once BASIS_DIR.'/Tools/PaidMonthes.php';
-use Tools\PaidMonthes as PM;
-require_once BASIS_DIR.'/BLogic/Kunde/CommentToolsHtml.php';
 use Kunde\CommentToolsHtml as CmntTlsHtml;
 ?>
 <!DOCTYPE html>
@@ -56,6 +50,7 @@ use Kunde\CommentToolsHtml as CmntTlsHtml;
 		</div>
 		<!-- START OF CONTENT -->
 		<div id="mainContent">
+			<p><a href="?view=modern">Zur neuen Ansicht</a></p>
 			<div id="meldung">
 				<?php
 				if(isset($meldung))
@@ -254,7 +249,7 @@ use Kunde\CommentToolsHtml as CmntTlsHtml;
 						</th>
 					</tr>
 				<?php
-				if(empty($res))
+				if(empty($ures))
 				{
 				?>
 					<tr>
@@ -280,8 +275,9 @@ use Kunde\CommentToolsHtml as CmntTlsHtml;
 						echo "<td>";
 						echo "<b>".$r['kurName']."</b><br>";
 						echo "<i>".$r['lVorname']." ".$r['lName']."</i><br>";
-						//echo $r['termin'];
-						echo Fltr::printSqlTermin($r['termin']);
+						foreach ($r['slots'] as $slot) {
+							echo Fltr::indxToWeekday($slot['day']) . ' ' . htmlspecialchars($slot['time']) . '<br>';
+						}
 						echo "</td>";
 						echo "<td>".$r['kurPreis']."</td>";
 						echo "<td>".$r['kurBeschreibung']."</td>";
@@ -297,7 +293,7 @@ use Kunde\CommentToolsHtml as CmntTlsHtml;
 				</table>
 			</div>
 			<div style="float:left;padding:10px;border:1px solid black;">
-				<?=PM::getTable($kId)?>
+				<?php $viewer->display('Kunde/RechnungenClassic.twig', ['calendar' => $calendar]); ?>
 			</div>
 		<!-- Kommentaren -->
 			<div id="Kommentaren">

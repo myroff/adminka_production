@@ -1,0 +1,86 @@
+.record-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 1rem;
+    align-items: start;
+}
+.record-stack { display: grid; gap: 1rem; min-width: 0; }
+#profile.record .tab-pane h2 { padding: 1rem 1.15rem; }
+.record-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.record-title button {
+    display: inline-flex;
+    align-items: center;
+    gap: .2rem;
+    color: var(--sw-accent);
+    background: transparent;
+    border: 0;
+    font-weight: 550;
+    font-size: .85rem;
+    padding: .8rem 1rem;
+}
+.record-title button:hover { text-decoration: underline; }
+.record-list { margin: 0; }
+.record-list > div, .record-course, .record-preview, .record-empty, .record-year, .record-dates {
+    border-top: 1px solid var(--bs-border-color);
+    padding: 1rem 1.15rem;
+    margin: 0;
+}
+.record-list > div {
+    display: grid;
+    grid-template-columns: minmax(6rem, 34%) 1fr;
+    column-gap: .75rem;
+    padding-block: .68rem;
+}
+.record-list dt, .record-dates small, .record-empty, .record-no-bill {
+    font-weight: 400;
+    color: var(--bs-secondary-color);
+}
+.record-list dd { font-weight: 550; margin: 0; }
+.record-course h3 { font-weight: 650; font-size: 1.05rem; margin-bottom: 0; }
+.record-slot {
+    font-size: .85rem;
+    font-weight: 550;
+    color: var(--sw-accent);
+    background: var(--sw-tint);
+    padding: .35rem .65rem;
+    border-radius: .45rem;
+}
+.record-preview .note {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin: .4rem 0 0;
+}
+.record-dates { display: flex; gap: 1rem 2rem; flex-wrap: wrap; font-weight: 600; }
+.record-dates small { display: block; margin-bottom: .15rem; }
+.record-year { padding-block: 0; font-variant-numeric: tabular-nums; }
+.record-year[open] { padding-bottom: .75rem; }
+.record-year > summary { font-size: 1rem; font-weight: 650; padding-block: .9rem; }
+.record-bill, .record-no-bill { border-top: 1px solid var(--bs-border-color); }
+.record-no-bill, .record-bill summary, .record-items > div {
+    display: flex;
+    align-items: baseline;
+    gap: .5rem;
+    justify-content: space-between;
+}
+.record-no-bill, .record-bill summary { padding: .6rem 0; }
+.record-bill summary { color: var(--sw-accent); font-weight: 600; }
+.record-bill summary::-webkit-details-marker { display: none; }
+.record-bill summary::before { content: '+'; }
+.record-bill[open] summary::before { content: '−'; }
+.record-bill strong { margin-left: auto; }
+.record-items { padding: .85rem; background: var(--bs-tertiary-bg); border-radius: .5rem; margin-bottom: .6rem; }
+.record-items > div { margin-top: .35rem; }
+.record-items span:last-child { white-space: nowrap; }
+@media (max-width: 880px) {
+    .record-columns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 639.98px) {
+    .record .profile-heading .btn { flex: 1 1 40%; width: auto; }
+    .record-title { align-items: baseline; }
+    #profile.record .record-title h2 { padding-bottom: .25rem; }
+    .record-title button { padding: .5rem 1rem .75rem; }
+    .record-list > div { grid-template-columns: minmax(0, 1fr); row-gap: .15rem; }
+    .record-list dt { font-size: .8rem; }
+}
