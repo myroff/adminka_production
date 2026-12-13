@@ -1,0 +1,83 @@
+name: PHP, Twig and production
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master, css-update]
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Production operation (master only)
+        type: choice
+        options: [check, deploy]
+        default: check
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: PHP 7.4 and Twig
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '7.4'
+          coverage: none
+          tools: none
+      - name: Check application PHP syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          php -r 'exit(PHP_VERSION_ID >= 70400 && PHP_VERSION_ID < 70500 ? 0 : 1);'
+          git ls-files -z -- '*.php' ':(exclude)Vendor/**' ':(exclude)BLogic/mpdf/**' |
+            xargs -0 -n1 php -l | awk '/^No syntax errors detected/{n++;next} {print} END{print "PHP files checked:", n; if (!n) exit 1}'
+      - name: Compile Twig templates
+        run: php deploy/check-twig.php
+      - name: Check deployment script syntax
+        run: bash -n deploy/hetzner.sh
+
+  production:
+    name: Hetzner production
+    needs: checks
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: production
+    permissions: {}
+    concurrency:
+      group: hetzner-production
+      cancel-in-progress: false
+    steps:
+      - name: Run restricted SSH command for the checked commit
+        shell: bash
+        env:
+          OPERATION: ${{ github.event_name == 'push' && 'deploy' || inputs.operation }}
+          SSH_KEY: ${{ secrets.HETZNER_SSH_KEY }}
+          SSH_TARGET: ${{ secrets.HETZNER_SSH_TARGET }}
+          SSH_PORT: ${{ secrets.HETZNER_SSH_PORT }}
+          SSH_HOST_KEY: ${{ secrets.HETZNER_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$SSH_KEY" || -z "$SSH_TARGET" || -z "$SSH_HOST_KEY" || -z "$SSH_PORT" ]]; then
+            echo "::error::Missing SSH configuration in the production environment."
+            exit 1
+          fi
+          [[ $OPERATION == check || $OPERATION == deploy ]]
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -f -- "$dir/key" "$dir/known_hosts"; rmdir -- "$dir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$dir/key"
+          printf '%s\n' "$SSH_HOST_KEY" > "$dir/known_hosts"
+          unset SSH_KEY
+          ssh -T -F /dev/null -i "$dir/key" -p "$SSH_PORT" \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=20 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" \
+            -o GlobalKnownHostsFile=/dev/null -o ClearAllForwardings=yes \
+            "$SSH_TARGET" "$OPERATION $GITHUB_SHA"
